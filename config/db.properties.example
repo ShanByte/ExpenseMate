@@ -1,0 +1,10 @@
+# Copy this file to config/db.properties and update with your local MySQL credentials.
+# You can also configure these directly inside ExpenseMate using the "DB Settings" button.
+# Never commit config/db.properties containing a real password to a public repository.
+
+db.host=localhost
+db.port=3306
+db.name=expense_tracker
+db.user=root
+db.password=
+db.params=useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata

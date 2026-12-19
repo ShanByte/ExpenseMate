@@ -1,0 +1,17 @@
+# Compiled Java bytecode
+out/
+*.class
+
+# Local MySQL credentials (never commit real passwords)
+config/db.properties
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.log
+
+# Optional: uncomment if you don't want to commit the JDBC driver JAR (~2.5 MB)
+# lib/*.jar

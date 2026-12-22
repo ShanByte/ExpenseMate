@@ -75,7 +75,6 @@ ExpenseMate/
 │       └── DatePickerDialog.java    # Pure Swing modal calendar date picker
 ├── out/                             # Compiled .class files
 ├── README.md
-└── PROJECT_REPORT.md
 ```
 
 ---

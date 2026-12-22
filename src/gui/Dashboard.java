@@ -1,10 +1,12 @@
 package gui;
 
 import dao.ExpenseDAO;
+import dao.ReceivableDAO;
 import database.DBConnection;
 import model.Expense;
 import model.ExpenseSummaryData;
 import model.ExpenseSummaryData.CategoryTotal;
+import model.ReceivableSummaryData;
 import utility.UITheme;
 import utility.Validation;
 
@@ -44,6 +46,7 @@ public class Dashboard extends JPanel {
 
     private final MainFrame mainFrame;
     private final ExpenseDAO expenseDAO;
+    private final ReceivableDAO receivableDAO;
 
     private final JLabel totalExpensesVal = new JLabel(UITheme.formatCurrency(BigDecimal.ZERO));
     private final JLabel todayExpensesVal = new JLabel(UITheme.formatCurrency(BigDecimal.ZERO));
@@ -52,6 +55,8 @@ public class Dashboard extends JPanel {
     private final JLabel txnCountVal = new JLabel("0");
     private final JLabel highestCatVal = new JLabel("N/A");
     private final JLabel highestCatSubLabel = new JLabel("No expenses recorded yet");
+    private final JLabel toReceiveVal = new JLabel(UITheme.formatCurrency(BigDecimal.ZERO));
+    private final JLabel toReceiveSubLabel = new JLabel("Pending & partial repayments");
 
     private final JPanel dbWarningBanner;
     private final JLabel dbWarningText;
@@ -63,9 +68,10 @@ public class Dashboard extends JPanel {
     private final DefaultTableModel categoryTableModel;
     private final CategoryBarChartPanel chartPanel;
 
-    public Dashboard(MainFrame mainFrame, ExpenseDAO expenseDAO) {
+    public Dashboard(MainFrame mainFrame, ExpenseDAO expenseDAO, ReceivableDAO receivableDAO) {
         this.mainFrame = mainFrame;
         this.expenseDAO = expenseDAO;
+        this.receivableDAO = receivableDAO;
 
         setLayout(new BorderLayout(0, 16));
         setBackground(UITheme.CANVAS_BG);
@@ -133,13 +139,23 @@ public class Dashboard extends JPanel {
         gbc.insets = new Insets(0, 0, 14, 0);
         content.add(row1, gbc);
 
-        // Row 2: 2 Secondary Metric Cards
-        JPanel row2 = new JPanel(new GridLayout(1, 2, 14, 14));
+        // Row 2: 3 Secondary Metric Cards
+        JPanel row2 = new JPanel(new GridLayout(1, 3, 14, 14));
         row2.setOpaque(false);
         row2.add(UITheme.createStatCard("Total Transactions", txnCountVal,
                 new JLabel("Stored in MySQL database"), new Color(139, 92, 246)));
         row2.add(UITheme.createStatCard("Highest Spending Category", highestCatVal,
                 highestCatSubLabel, UITheme.WARNING));
+        JPanel receiveCard = UITheme.createStatCard("Money to Receive", toReceiveVal,
+                toReceiveSubLabel, new Color(13, 148, 136));
+        receiveCard.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        receiveCard.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                mainFrame.navigateTo(MainFrame.CARD_RECEIVABLES);
+            }
+        });
+        row2.add(receiveCard);
 
         gbc.gridy = 1;
         gbc.insets = new Insets(0, 0, 16, 0);
@@ -318,6 +334,21 @@ public class Dashboard extends JPanel {
             }
             chartPanel.setChartData(totals, "Add expenses to see category spending chart.");
 
+            // Load pending receivables summary separately so missing new tables don't break dashboard
+            try {
+                ReceivableSummaryData rec = receivableDAO.getSummary();
+                toReceiveVal.setText(UITheme.formatCurrency(rec.getTotalPendingAmount()));
+                String sub = rec.getActivePeopleCount() + " person(s) • "
+                        + rec.getUnsettledCount() + " pending/partial";
+                if (rec.getOverdueCount() > 0) {
+                    sub += " • " + rec.getOverdueCount() + " overdue";
+                }
+                toReceiveSubLabel.setText(sub);
+            } catch (SQLException recEx) {
+                toReceiveVal.setText("--");
+                toReceiveSubLabel.setText("Re-run expense_tracker.sql to enable");
+            }
+
         } catch (SQLException ex) {
             String message = DBConnection.formatSqlError(ex);
             dbWarningText.setText("<html><b>Database Offline:</b> " + escapeHtml(message) + "</html>");
@@ -330,6 +361,8 @@ public class Dashboard extends JPanel {
             txnCountVal.setText("--");
             highestCatVal.setText("--");
             highestCatSubLabel.setText("Database unavailable");
+            toReceiveVal.setText("--");
+            toReceiveSubLabel.setText("Database unavailable");
 
             currentRecentExpenses = new ArrayList<>();
             recentTableModel.setRowCount(0);

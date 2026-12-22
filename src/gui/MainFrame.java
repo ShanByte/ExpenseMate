@@ -2,6 +2,7 @@ package gui;
 
 import dao.CategoryDAO;
 import dao.ExpenseDAO;
+import dao.ReceivableDAO;
 import database.DBConnection;
 import database.DatabaseConfigDialog;
 import model.Expense;
@@ -36,9 +37,11 @@ public class MainFrame extends JFrame {
     public static final String CARD_VIEW = "VIEW";
     public static final String CARD_UPDATE = "UPDATE";
     public static final String CARD_SUMMARY = "SUMMARY";
+    public static final String CARD_RECEIVABLES = "RECEIVABLES";
 
     private final CategoryDAO categoryDAO = new CategoryDAO();
     private final ExpenseDAO expenseDAO = new ExpenseDAO();
+    private final ReceivableDAO receivableDAO = new ReceivableDAO();
 
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel contentPanel = new JPanel(cardLayout);
@@ -49,6 +52,7 @@ public class MainFrame extends JFrame {
     private final ViewExpenses viewExpensesPanel;
     private final UpdateExpense updateExpensePanel;
     private final ExpenseSummary summaryPanel;
+    private final ReceivablesPanel receivablesPanel;
 
     private final JLabel dbStatusDot = new JLabel("\u25CF");
     private final JLabel dbStatusText = new JLabel("Checking DB...");
@@ -62,17 +66,19 @@ public class MainFrame extends JFrame {
         setLayout(new BorderLayout());
 
         // Initialize all modules
-        dashboardPanel = new Dashboard(this, expenseDAO);
+        dashboardPanel = new Dashboard(this, expenseDAO, receivableDAO);
         addExpensePanel = new AddExpense(this, expenseDAO, categoryDAO);
-        viewExpensesPanel = new ViewExpenses(this, expenseDAO, categoryDAO);
+        viewExpensesPanel = new ViewExpenses(this, expenseDAO, categoryDAO, receivableDAO);
         updateExpensePanel = new UpdateExpense(this, expenseDAO, categoryDAO);
         summaryPanel = new ExpenseSummary(this, expenseDAO);
+        receivablesPanel = new ReceivablesPanel(this, receivableDAO);
 
         contentPanel.add(dashboardPanel, CARD_DASHBOARD);
         contentPanel.add(addExpensePanel, CARD_ADD);
         contentPanel.add(viewExpensesPanel, CARD_VIEW);
         contentPanel.add(updateExpensePanel, CARD_UPDATE);
         contentPanel.add(summaryPanel, CARD_SUMMARY);
+        contentPanel.add(receivablesPanel, CARD_RECEIVABLES);
 
         add(buildSidebar(), BorderLayout.WEST);
         add(contentPanel, BorderLayout.CENTER);
@@ -118,6 +124,7 @@ public class MainFrame extends JFrame {
         addNavButton(navList, CARD_ADD, "Add Expense");
         addNavButton(navList, CARD_VIEW, "View & Search");
         addNavButton(navList, CARD_UPDATE, "Update Expense");
+        addNavButton(navList, CARD_RECEIVABLES, "To Receive");
         addNavButton(navList, CARD_SUMMARY, "Expense Summary");
 
         navList.add(Box.createVerticalGlue());
@@ -236,6 +243,7 @@ public class MainFrame extends JFrame {
         viewExpensesPanel.refreshData();
         updateExpensePanel.refreshData();
         summaryPanel.refreshData();
+        receivablesPanel.refreshData();
     }
 
     /**

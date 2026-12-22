@@ -2,6 +2,7 @@ package gui;
 
 import dao.CategoryDAO;
 import dao.ExpenseDAO;
+import dao.ReceivableDAO;
 import database.DBConnection;
 import model.Category;
 import model.Expense;
@@ -42,6 +43,7 @@ public class ViewExpenses extends JPanel {
     private final MainFrame mainFrame;
     private final ExpenseDAO expenseDAO;
     private final CategoryDAO categoryDAO;
+    private final ReceivableDAO receivableDAO;
 
     // Filter controls
     private final JTextField searchTitleField;
@@ -60,10 +62,12 @@ public class ViewExpenses extends JPanel {
     private List<Expense> displayedExpenses = new ArrayList<>();
     private boolean filtersActive = false;
 
-    public ViewExpenses(MainFrame mainFrame, ExpenseDAO expenseDAO, CategoryDAO categoryDAO) {
+    public ViewExpenses(MainFrame mainFrame, ExpenseDAO expenseDAO,
+                        CategoryDAO categoryDAO, ReceivableDAO receivableDAO) {
         this.mainFrame = mainFrame;
         this.expenseDAO = expenseDAO;
         this.categoryDAO = categoryDAO;
+        this.receivableDAO = receivableDAO;
 
         setLayout(new BorderLayout(0, 14));
         setBackground(UITheme.CANVAS_BG);
@@ -172,9 +176,11 @@ public class ViewExpenses extends JPanel {
         JPanel rowButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         rowButtons.setOpaque(false);
         JButton refreshBtn = UITheme.createSecondaryButton("Refresh");
+        JButton splitBtn = UITheme.createSuccessButton("Split Expense");
         JButton editBtn = UITheme.createPrimaryButton("Edit Selected");
         JButton deleteBtn = UITheme.createDangerButton("Delete Selected");
         rowButtons.add(refreshBtn);
+        rowButtons.add(splitBtn);
         rowButtons.add(editBtn);
         rowButtons.add(deleteBtn);
         actionBar.add(rowButtons, BorderLayout.EAST);
@@ -231,6 +237,7 @@ public class ViewExpenses extends JPanel {
                 refreshData();
             }
         });
+        splitBtn.addActionListener(e -> splitSelectedExpense());
         editBtn.addActionListener(e -> editSelectedExpense());
         deleteBtn.addActionListener(e -> deleteSelectedExpense());
 
@@ -408,6 +415,23 @@ public class ViewExpenses extends JPanel {
             return null;
         }
         return displayedExpenses.get(row);
+    }
+
+    private void splitSelectedExpense() {
+        Expense selected = getSelectedExpense();
+        if (selected == null) {
+            JOptionPane.showMessageDialog(this,
+                    "Please select an expense row to split with friends.",
+                    "No Expense Selected", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        SplitExpenseDialog dlg = new SplitExpenseDialog(
+                javax.swing.SwingUtilities.getWindowAncestor(this), receivableDAO, selected);
+        dlg.setVisible(true);
+        if (dlg.isSaved()) {
+            mainFrame.refreshAllViews();
+            mainFrame.navigateTo(MainFrame.CARD_RECEIVABLES);
+        }
     }
 
     private void editSelectedExpense() {

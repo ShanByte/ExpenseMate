@@ -34,6 +34,45 @@ CREATE TABLE IF NOT EXISTS expenses (
     INDEX idx_expenses_category (category_id)
 ) ENGINE=InnoDB;
 
+-- 4b. Create Table 3: receivables (money lent to / to be received from others)
+CREATE TABLE IF NOT EXISTS receivables (
+    receivable_id   INT PRIMARY KEY AUTO_INCREMENT,
+    person_name     VARCHAR(100) NOT NULL,
+    amount          DECIMAL(10,2) NOT NULL,
+    received_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    lent_date       DATE NOT NULL,
+    due_date        DATE NULL,
+    status          ENUM('Pending', 'Partial', 'Received') NOT NULL DEFAULT 'Pending',
+    description     VARCHAR(255) DEFAULT '',
+    expense_id      INT NULL,
+    CONSTRAINT chk_receivables_amount_positive CHECK (amount > 0),
+    CONSTRAINT chk_receivables_received_valid CHECK (received_amount >= 0 AND received_amount <= amount),
+    CONSTRAINT fk_receivables_expense
+        FOREIGN KEY (expense_id) REFERENCES expenses(expense_id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL,
+    INDEX idx_receivables_person (person_name),
+    INDEX idx_receivables_status (status),
+    INDEX idx_receivables_lent_date (lent_date),
+    INDEX idx_receivables_due_date (due_date)
+) ENGINE=InnoDB;
+
+-- 4c. Create Table 4: receivable_payments (individual partial/full repayments)
+CREATE TABLE IF NOT EXISTS receivable_payments (
+    payment_id     INT PRIMARY KEY AUTO_INCREMENT,
+    receivable_id  INT NOT NULL,
+    payment_amount DECIMAL(10,2) NOT NULL,
+    payment_date   DATE NOT NULL,
+    note           VARCHAR(255) DEFAULT '',
+    CONSTRAINT chk_payment_amount_positive CHECK (payment_amount > 0),
+    CONSTRAINT fk_payments_receivable
+        FOREIGN KEY (receivable_id) REFERENCES receivables(receivable_id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    INDEX idx_payments_receivable (receivable_id),
+    INDEX idx_payments_date (payment_date)
+) ENGINE=InnoDB;
+
 -- 5. Insert default categories (safe to re-run because of INSERT IGNORE)
 INSERT IGNORE INTO categories (category_name) VALUES
     ('Food'),

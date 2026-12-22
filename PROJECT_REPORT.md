@@ -149,7 +149,10 @@ Integrated directly above the expense table so filtered results are immediately 
 ### 11.6 Expense Summary (`ExpenseSummary.java`)
 Provides Month (`All Months` or January–December) and Year (`All Years` or available DB years) filters. Displays All-Time Expenditure, Monthly/Period Expenditure, Average Daily Expenditure, Highest Spending Category, and Transaction Count. Below the cards, a category breakdown `JTable` (using SQL `SUM()`, `COUNT()`, `AVG()`, `GROUP BY`, `ORDER BY`) sits alongside a `Graphics2D` horizontal bar chart (`CategoryBarChartPanel`).
 
-### 11.7 Database Configuration (`DatabaseConfigDialog.java`)
+### 11.7 Money to Receive & Person History (`ReceivablesPanel.java`, `RecordPaymentDialog.java`, `SplitExpenseDialog.java`)
+Tracks money lent to or expected back from others separately from personal spending so expense totals remain accurate. Supports **Pending**, **Partial**, and **Received** statuses, overdue detection, transactional partial/full repayment tracking (`receivable_payments`), splitting existing expenses with one or more friends (equal or custom shares), and a dedicated **Person History** ledger showing total lent, total received, remaining balance, every entry given, and every repayment received for any selected person.
+
+### 11.8 Database Configuration (`DatabaseConfigDialog.java`)
 Accessible from the sidebar **DB Settings** button or the startup connection prompt. Allows configuring MySQL host, port, database name, username, and password, testing the connection live, and optionally saving settings to `config/db.properties`.
 
 ---
@@ -180,6 +183,30 @@ Default categories inserted via `INSERT IGNORE`: `Food`, `Transport`, `Education
 
 **Indexes:** `idx_expenses_date` on `expenses(expense_date)` and `idx_expenses_category` on `expenses(category_id)`.
 
+### Table 3: `receivables`
+
+| Column | Data Type | Constraints | Description |
+|---|---|---|---|
+| `receivable_id` | `INT` | `PRIMARY KEY AUTO_INCREMENT` | Unique receivable identifier |
+| `person_name` | `VARCHAR(100)` | `NOT NULL` | Name of the person who owes money |
+| `amount` | `DECIMAL(10,2)` | `NOT NULL`, `CHECK (amount > 0)` | Total amount to receive |
+| `received_amount` | `DECIMAL(10,2)` | `NOT NULL DEFAULT 0.00`, `CHECK (0 <= received_amount <= amount)` | Sum of payments received so far |
+| `lent_date` | `DATE` | `NOT NULL` | Date money was given / expense split |
+| `due_date` | `DATE` | `NULL` | Optional expected repayment date |
+| `status` | `ENUM('Pending','Partial','Received')` | `NOT NULL DEFAULT 'Pending'` | Automatically updated from payments |
+| `description` | `VARCHAR(255)` | `DEFAULT ''` | Reason or notes |
+| `expense_id` | `INT` | `NULL`, `FOREIGN KEY → expenses(expense_id)` (`ON DELETE SET NULL`) | Optional link to a split expense |
+
+### Table 4: `receivable_payments`
+
+| Column | Data Type | Constraints | Description |
+|---|---|---|---|
+| `payment_id` | `INT` | `PRIMARY KEY AUTO_INCREMENT` | Unique repayment identifier |
+| `receivable_id` | `INT` | `NOT NULL`, `FOREIGN KEY → receivables(receivable_id)` (`ON DELETE CASCADE`) | Parent receivable entry |
+| `payment_amount` | `DECIMAL(10,2)` | `NOT NULL`, `CHECK (payment_amount > 0)` | Amount paid in this installment |
+| `payment_date` | `DATE` | `NOT NULL` | Date payment was received |
+| `note` | `VARCHAR(255)` | `DEFAULT ''` | Optional payment mode/note |
+
 ---
 
 ## 13. ER Diagram
@@ -187,6 +214,8 @@ Default categories inserted via `INSERT IGNORE`: `Food`, `Transport`, `Education
 ```mermaid
 erDiagram
     CATEGORIES ||--o{ EXPENSES : categorizes
+    EXPENSES ||--o{ RECEIVABLES : "optionally splits into"
+    RECEIVABLES ||--o{ RECEIVABLE_PAYMENTS : "settled by"
     CATEGORIES {
         int category_id PK "AUTO_INCREMENT"
         varchar category_name UK "NOT NULL (50)"
@@ -198,6 +227,24 @@ erDiagram
         int category_id FK "NOT NULL"
         date expense_date "NOT NULL"
         varchar description "DEFAULT '' (255)"
+    }
+    RECEIVABLES {
+        int receivable_id PK "AUTO_INCREMENT"
+        varchar person_name "NOT NULL (100)"
+        decimal amount "NOT NULL, CHECK > 0 (10,2)"
+        decimal received_amount "DEFAULT 0.00 (10,2)"
+        date lent_date "NOT NULL"
+        date due_date "NULL"
+        enum status "Pending | Partial | Received"
+        varchar description "DEFAULT '' (255)"
+        int expense_id FK "NULL"
+    }
+    RECEIVABLE_PAYMENTS {
+        int payment_id PK "AUTO_INCREMENT"
+        int receivable_id FK "NOT NULL"
+        decimal payment_amount "NOT NULL, CHECK > 0 (10,2)"
+        date payment_date "NOT NULL"
+        varchar note "DEFAULT '' (255)"
     }
 ```
 

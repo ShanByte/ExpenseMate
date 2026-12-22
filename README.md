@@ -50,10 +50,14 @@ ExpenseMate/
 │   │   ├── BaseEntity.java          # Abstract parent class demonstrating inheritance
 │   │   ├── Category.java            # Category model extending BaseEntity
 │   │   ├── Expense.java             # Expense model extending BaseEntity
-│   │   └── ExpenseSummaryData.java  # Aggregated summary & category breakdown model
+│   │   ├── ExpenseSummaryData.java  # Aggregated summary & category breakdown model
+│   │   ├── Receivable.java          # Money-to-receive model (Pending/Partial/Received)
+│   │   ├── ReceivablePayment.java   # Individual partial/full repayment entry
+│   │   └── ReceivableSummaryData.java # Receivables KPIs & per-person ledger balances
 │   ├── dao/
 │   │   ├── CategoryDAO.java         # JDBC operations for categories
-│   │   └── ExpenseDAO.java          # CRUD, parameterized search, SQL aggregate analytics
+│   │   ├── ExpenseDAO.java          # CRUD, parameterized search, SQL aggregate analytics
+│   │   └── ReceivableDAO.java       # Transactional receivables & payment history DAO
 │   ├── utility/
 │   │   ├── Validation.java          # Input validation & strict exception handling
 │   │   └── UITheme.java             # Colors, fonts, currency formatting, Swing helpers
@@ -64,6 +68,9 @@ ExpenseMate/
 │       ├── ViewExpenses.java        # Modules 3, 5 & 6: View all, Delete, Search & Filter
 │       ├── UpdateExpense.java       # Module 4: Select & edit existing expense
 │       ├── ExpenseSummary.java      # Module 7: Monthly/yearly SQL summary & breakdown
+│       ├── ReceivablesPanel.java    # Module 8: Money to Receive & Person History ledger
+│       ├── RecordPaymentDialog.java # Partial/full repayment modal dialog
+│       ├── SplitExpenseDialog.java  # Split existing expense with friends modal dialog
 │       ├── CategoryBarChartPanel.java # Pure Graphics2D horizontal bar chart
 │       └── DatePickerDialog.java    # Pure Swing modal calendar date picker
 ├── out/                             # Compiled .class files
@@ -165,11 +172,17 @@ java -cp "out;lib/*" Main
 3. **View & Search Expenses**
    - Full `JTable` listing all expenses from MySQL with total count and sum.
    - Parameterized search/filter by **Title**, **Expense ID**, **Category**, **Exact Date**, **Date Range (From–To)**, and **Amount Range (Min–Max)**, plus **Clear Filters**.
-   - **Edit Selected** (or double-click row) and **Delete Selected** with confirmation dialog.
+   - **Edit Selected** (or double-click row), **Split Expense** (creates linked receivable entries for one or more friends with equal or custom shares), and **Delete Selected** with confirmation dialog.
 4. **Update Expense**
    - Embedded searchable table to select any record directly (or open pre-populated from Dashboard / View Expenses).
    - Auto-populates all fields, validates modifications, saves to MySQL, and supports deleting or resetting the form.
-5. **Expense Summary & Analysis**
+5. **Money to Receive (To Receive) & Person History**
+   - Supports **Pending**, **Partial**, and **Received** statuses with color-coded badges and overdue tracking.
+   - **All Receivables tab:** KPI cards (Total To Receive, Total Received, Partial Payments, Overdue), filters (person name, status, date range), **Record Payment** (partial or full), **Mark Received**, **Person History**, **Edit**, and **Delete**.
+   - **Person History tab:** Searchable people ledger showing Total Lent, Received, Remaining Balance, and Overall Status; selecting any person displays every amount given (with linked Expense ID when split) and every partial/full repayment received with date & note (plus **Undo Selected Payment**).
+   - **Add / Edit Entry tab:** Editable person dropdown with autocomplete suggestions for existing contacts, Amount, Lent Date, Optional Due Date, Linked Expense indicator, and Notes.
+   - Uses JDBC transactions (`commit()` / `rollback()`) when recording or undoing payments so balances and statuses stay consistent.
+6. **Expense Summary & Analysis**
    - Select any **Month** (`All Months` or January–December) and **Year** (`All Years` or specific year).
    - Displays All-Time Total, Monthly/Period Total, Average Daily Expenditure, Highest Spending Category, and Transaction Count.
    - Category breakdown table (`SUM()`, `COUNT()`, `AVG()`, `% Share`) paired with a `Graphics2D` horizontal bar chart.

@@ -2,6 +2,7 @@ package utility;
 
 import model.Category;
 import model.Expense;
+import model.Receivable;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -243,6 +244,70 @@ public final class Validation {
                 date,
                 description
         );
+    }
+
+    /**
+     * Validates a person's name for money-receivable tracking.
+     */
+    public static String validatePersonName(String rawName) {
+        if (rawName == null || rawName.trim().isEmpty()) {
+            throw new IllegalArgumentException("Person name cannot be empty.");
+        }
+        String cleaned = rawName.trim().replaceAll("\\s+", " ");
+        if (cleaned.length() > MAX_TITLE_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Person name cannot exceed " + MAX_TITLE_LENGTH + " characters.");
+        }
+        return cleaned;
+    }
+
+    /**
+     * Validates that an optional due date is not earlier than the lent date.
+     */
+    public static void validateDueDate(LocalDate lentDate, LocalDate dueDate) {
+        if (lentDate != null && dueDate != null && dueDate.isBefore(lentDate)) {
+            throw new IllegalArgumentException("Due date cannot be earlier than the date money was given.");
+        }
+    }
+
+    /**
+     * Validates raw form inputs and builds a Receivable object.
+     */
+    public static Receivable validateReceivable(int receivableId, String rawPersonName, String rawAmount,
+                                                String rawLentDate, String rawDueDate,
+                                                String rawDescription, Integer expenseId) {
+        String personName = validatePersonName(rawPersonName);
+        BigDecimal amount = validateAmount(rawAmount);
+        LocalDate lentDate = validateDate(rawLentDate);
+        LocalDate dueDate = validateOptionalDate(rawDueDate, "Due Date");
+        validateDueDate(lentDate, dueDate);
+        String description = validateDescription(rawDescription);
+
+        Receivable r = new Receivable();
+        r.setReceivableId(receivableId);
+        r.setPersonName(personName);
+        r.setAmount(amount);
+        r.setLentDate(lentDate);
+        r.setDueDate(dueDate);
+        r.setDescription(description);
+        r.setExpenseId(expenseId);
+        return r;
+    }
+
+    /**
+     * Validates a partial or full payment amount against the remaining balance due.
+     */
+    public static BigDecimal validatePaymentAmount(String rawAmount, BigDecimal remainingBalance) {
+        BigDecimal amount = validateAmount(rawAmount);
+        if (remainingBalance == null || remainingBalance.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("This entry has already been fully received.");
+        }
+        if (amount.compareTo(remainingBalance) > 0) {
+            throw new IllegalArgumentException(
+                    "Payment amount cannot exceed the remaining balance ("
+                            + UITheme.formatCurrency(remainingBalance) + ").");
+        }
+        return amount;
     }
 
     /**

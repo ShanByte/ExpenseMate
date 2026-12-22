@@ -199,6 +199,10 @@ public final class DBConnection {
             return "Database '" + dbName + "' does not exist. "
                     + "Please run database/expense_tracker.sql in MySQL first.";
         }
+        if (ex.getErrorCode() == 1146 || lower.contains("doesn't exist")) {
+            return "A required table is missing in '" + dbName + "'. "
+                    + "Please re-run database/expense_tracker.sql to add the latest tables (safe for existing data).";
+        }
         if (lower.contains("communications link failure")
                 || lower.contains("connection refused")
                 || "08S01".equals(ex.getSQLState())) {

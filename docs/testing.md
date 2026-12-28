@@ -26,16 +26,40 @@ ExpenseMate follows a multi-level testing strategy covering both **Verification*
 
 ---
 
-## 3. Automated Unit Test Suites Executed
+## 3. Reproducible Automated Unit Test Suites (`tests/`)
 
-Three standalone Java console test runners were executed with `java -Djava.awt.headless=true` against `ExpenseMate/out/`:
+All three pure-Java test suites live inside `ExpenseMate/tests/` (zero third-party test JARs required).
 
-| Suite | Checks | Passed | Failed | Focus Areas |
-|---|---:|---:|---:|---|
-| `VerifyExpenseMate` | 35 | 35 | 0 | `BaseEntity`/`Category`/`Expense`, `Validation` boundary checks, `UITheme` formatting, offline `DBConnection`, headless `Graphics2D` chart rendering, `ExpenseSummaryData` null safety |
-| `VerifyReceivables` | 21 | 21 | 0 | `Receivable`/`ReceivablePayment`/`PersonBalance`, `Pending`/`Partial`/`Received` transitions, overdue logic, payment/overpayment/due-date validation, Error `1146` message |
-| `VerifyPhase2` | 17 | 17 | 0 | Equal-split exact paisa distribution (`100/3`, `200/3`, `100/2+self`, `100/4`), duplicate name rejection, `InvalidInputException`, `CrudDAO<T>`, SQL `LIKE` escaping, HTML escaping, non-mutating `testConnection`, Error `3819`/`1146` |
-| **Total** | **73** | **73** | **0** | **100% of executed pure-Java checks passed** |
+### Exact Compile & Execute Commands
+
+**macOS / Linux (from inside `ExpenseMate/`):**
+```bash
+mkdir -p out out-tests
+javac --release 17 -d out src/Main.java src/database/*.java src/model/*.java src/dao/*.java src/utility/*.java src/gui/*.java
+javac --release 17 -cp out -d out-tests tests/*.java
+java -Djava.awt.headless=true -cp "out:out-tests" VerifyExpenseMate
+java -Djava.awt.headless=true -cp "out:out-tests" VerifyReceivables
+java -Djava.awt.headless=true -cp "out:out-tests" VerifyPhase2
+```
+
+**Windows (from inside `ExpenseMate/`):**
+```cmd
+mkdir out out-tests
+javac --release 17 -d out src/Main.java src/database/*.java src/model/*.java src/dao/*.java src/utility/*.java src/gui/*.java
+javac --release 17 -cp out -d out-tests tests/*.java
+java -Djava.awt.headless=true -cp "out;out-tests" VerifyExpenseMate
+java -Djava.awt.headless=true -cp "out;out-tests" VerifyReceivables
+java -Djava.awt.headless=true -cp "out;out-tests" VerifyPhase2
+```
+
+### Executed Results Summary
+
+| Suite | File | Checks | Passed | Failed | Focus Areas |
+|---|---|---:|---:|---:|---|
+| `VerifyExpenseMate` | `tests/VerifyExpenseMate.java` | 35 | 35 | 0 | `BaseEntity`/`Category`/`Expense`, `Validation` boundary checks, `UITheme` formatting, offline `DBConnection`, headless `Graphics2D` chart rendering, `ExpenseSummaryData` null safety |
+| `VerifyReceivables` | `tests/VerifyReceivables.java` | 21 | 21 | 0 | `Receivable`/`ReceivablePayment`/`PersonBalance`, `Pending`/`Partial`/`Received` transitions, overdue logic, payment/overpayment/due-date validation, Error `1146` message |
+| `VerifyPhase2` | `tests/VerifyPhase2.java` | 17 | 17 | 0 | Equal-split exact paisa distribution (`100/3`, `200/3`, `100/2+self`, `100/4`), duplicate name rejection, `InvalidInputException`, `CrudDAO<T>`, SQL `LIKE` escaping, HTML escaping, non-mutating `testConnection`, Error `3819`/`1146` |
+| **Total** | | **73** | **73** | **0** | **100% of executed pure-Java checks passed** |
 
 ---
 
@@ -86,19 +110,69 @@ Three standalone Java console test runners were executed with `java -Djava.awt.h
 
 ---
 
-## 5. How to Execute Remaining Live MySQL Tests Locally
+## 5. Complete Live MySQL & GUI Verification Procedure (`NOT EXECUTED` in Sandbox)
 
-1. Start MySQL:
-   - macOS: `brew services start mysql`
-   - Windows: `net start MySQL80`
-   - Linux: `sudo systemctl start mysql`
-2. Initialize or upgrade the schema:
-   - Fresh DB: `mysql -u root < database/expense_tracker.sql`
-   - Existing v1 DB: `mysql -u root < database/migrate_v1_to_v2.sql`
-3. Launch ExpenseMate from `ExpenseMate/`:
-   - macOS / Linux: `java -cp "out:lib/*" Main`
-   - Windows: `java -cp "out;lib/*" Main`
-4. Walk through **TC-28 through TC-40** in order and record `PASS` / `FAIL` with screenshots for your final college submission binder.
+Run these steps on your local machine with MySQL Server 8.0+ running. Record `PASS` / `FAIL` and capture screenshots for your submission binder.
+
+### 5.1 Fresh Database Installation
+```bash
+mysql -u root < database/expense_tracker.sql
+mysql -u root -e "USE expense_tracker; SHOW TABLES; SELECT * FROM categories ORDER BY category_id;"
+```
+- **Expected:** 4 tables (`categories`, `expenses`, `receivable_payments`, `receivables`), 8 categories, 0 expenses.
+
+### 5.2 Existing v1 → v2 Migration (Non-Destructive)
+*(Test on an older 2-table DB or after temporarily dropping `receivable_payments` and `receivables`.)*
+```bash
+mysql -u root < database/migrate_v1_to_v2.sql
+mysql -u root -e "USE expense_tracker; SHOW TABLES; SELECT COUNT(*) FROM expenses;"
+```
+- **Expected:** Both receivable tables created; existing `expenses` count unchanged.
+
+### 5.3 Foreign-Key & `CHECK` Constraint Verification (MySQL 8.0.16+)
+```sql
+USE expense_tracker;
+-- 1. Should FAIL (Error 3819): negative/zero amount
+INSERT INTO expenses (title, amount, category_id, expense_date) VALUES ('Bad', 0, 1, CURDATE());
+-- 2. Should FAIL (Error 3819): blank title
+INSERT INTO expenses (title, amount, category_id, expense_date) VALUES ('   ', 100, 1, CURDATE());
+-- 3. Should FAIL (Error 3819): due_date earlier than lent_date
+INSERT INTO receivables (person_name, amount, lent_date, due_date) VALUES ('Test', 100, '2026-12-20', '2026-12-10');
+-- 4. Should FAIL (Error 1451): ON DELETE RESTRICT on category referenced by an expense
+INSERT INTO expenses (title, amount, category_id, expense_date) VALUES ('Tea', 20, 1, CURDATE());
+DELETE FROM categories WHERE category_id = 1;
+-- 5. Verify ON DELETE SET NULL on receivables -> expenses
+INSERT INTO receivables (person_name, amount, lent_date, expense_id) VALUES ('Amit', 10, CURDATE(), LAST_INSERT_ID());
+DELETE FROM expenses WHERE title = 'Tea';
+SELECT person_name, expense_id FROM receivables WHERE person_name = 'Amit'; -- expense_id must be NULL
+-- Clean up test row
+DELETE FROM receivables WHERE person_name = 'Amit';
+```
+
+### 5.4 Transaction Rollback Verification
+```sql
+USE expense_tracker;
+START TRANSACTION;
+INSERT INTO receivables (person_name, amount, lent_date) VALUES ('RollbackTest', 500, CURDATE());
+INSERT INTO receivable_payments (receivable_id, payment_amount, payment_date) VALUES (LAST_INSERT_ID(), -50, CURDATE()); -- fails CHECK
+ROLLBACK;
+SELECT * FROM receivables WHERE person_name = 'RollbackTest'; -- must return 0 rows
+```
+
+### 5.5 End-to-End GUI Checks
+Launch ExpenseMate:
+```bash
+java -cp "out:lib/*" Main      # macOS / Linux
+java -cp "out;lib/*" Main      # Windows
+```
+1. **CRUD & Persistence (`TC-28`–`TC-30`, `TC-39`):** Add expense (`Lunch`, `₹140.00`, Food) → Edit to `₹180.00` → Close & relaunch app → confirm `₹180.00` persists → Delete with confirmation dialog.
+2. **Search & Wildcard Escaping (`TC-31`):** Search `"zzz_none"` (expect info dialog) and `"%"` (must NOT match all rows unless a title literally contains `%`). Click **Clear Filters**.
+3. **Summary & Chart (`TC-32`):** Switch Month/Year in **Expense Summary**; confirm `SUM`, `COUNT`, `AVG`, avg daily spend, and `Graphics2D` chart update live.
+4. **Equal Split Rounding (`TC-33`):** Add a `₹100.00` expense → **Split Expense** → Equal Split across `Amit, Priya, Rahul` (uncheck *Include myself*) → confirm exact shares **`₹33.34`**, **`₹33.33`**, **`₹33.33`** (sum = `₹100.00`).
+5. **Custom Per-Person Split & Already-Split Warning (`TC-33`, `TC-34`):** Add a `₹700.00` expense → **Split Expense** → **Custom Amount per Person** → `Amit: 250`, `Priya: 450` → reopen **Split Expense** on same row → verify amber `"Already split"` banner appears and adding another `₹1` is blocked.
+6. **Partial / Full Repayment & Undo (`TC-35`, `TC-36`):** On Priya (`₹450.00`), record partial payment `₹200.00` → verify badge changes `Pending` → `Partial` (remaining `₹250.00`). Record remaining `₹250.00` → `Received`. Open **Person History** → **Undo Selected Payment** on `₹250.00` → confirm status reverts `Received` → `Partial` and remaining returns to `₹250.00`.
+7. **Overdue Highlight (`TC-40`):** Add a receivable with `lent_date` 10 days ago and `due_date` yesterday → confirm **Overdue Entries** KPI increments and the `Due Date` cell renders bold red with **`(!)`** in both `All Receivables` and `Person History`.
+8. **DB Settings Non-Mutating Test:** Open **DB Settings**, type a wrong host, click **Test Connection** (fails), click **Cancel** → verify active connection still works.
 
 ---
 

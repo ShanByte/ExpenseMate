@@ -1,5 +1,6 @@
 # Compiled Java bytecode
 out/
+out-tests/
 *.class
 
 # Local MySQL credentials (never commit real passwords)

@@ -84,8 +84,13 @@ ExpenseMate/
 │       ├── SplitExpenseDialog.java  # Split existing expense with friends modal dialog
 │       ├── CategoryBarChartPanel.java # Pure Graphics2D horizontal bar chart
 │       └── DatePickerDialog.java    # Pure Swing modal calendar date picker
+├── tests/
+│   ├── VerifyExpenseMate.java       # 35 pure-Java unit checks (models, validation, DB offline, chart)
+│   ├── VerifyReceivables.java       # 21 checks (receivable status, overdue, payment, Error 1146)
+│   └── VerifyPhase2.java            # 17 checks (split rounding, duplicates, CrudDAO, escaping, Error 3819)
 ├── out/                             # Compiled .class files
 ├── README.md
+└── PROJECT_REPORT.md
 ```
 
 ---
@@ -167,6 +172,26 @@ java -cp "out:lib/*" Main
 
 ```cmd
 java -cp "out;lib/*" Main
+```
+
+### Run Automated Unit Tests (73 Pure-Java Checks, No MySQL Needed)
+
+**macOS / Linux:**
+```bash
+mkdir -p out-tests
+javac --release 17 -cp out -d out-tests tests/*.java
+java -Djava.awt.headless=true -cp "out:out-tests" VerifyExpenseMate
+java -Djava.awt.headless=true -cp "out:out-tests" VerifyReceivables
+java -Djava.awt.headless=true -cp "out:out-tests" VerifyPhase2
+```
+
+**Windows (Command Prompt / PowerShell):**
+```cmd
+mkdir out-tests
+javac --release 17 -cp out -d out-tests tests/*.java
+java -Djava.awt.headless=true -cp "out;out-tests" VerifyExpenseMate
+java -Djava.awt.headless=true -cp "out;out-tests" VerifyReceivables
+java -Djava.awt.headless=true -cp "out;out-tests" VerifyPhase2
 ```
 
 > Note: ExpenseMate uses the `₹` (Indian Rupee) symbol by default. This constant is defined once in `src/utility/UITheme.java` (`CURRENCY_SYMBOL`) and can be changed easily if needed.

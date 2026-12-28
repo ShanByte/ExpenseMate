@@ -192,24 +192,22 @@ Full derivation separating **Measured**, **Estimated**, and **Assumed** figures 
 | **405.4** | Design systems using UML. | **Achieved** | 10 editable PlantUML diagrams under `docs/diagrams/`: Class, Object, Component, Deployment, Use Case, Activity, Sequence, Communication, State Chart, and ER — verified against all 27 non-`Main` Java classes and 4 SQL tables. |
 | **405.5** | Analyze software metrics and apply estimation models. | **Achieved** *(analytical)* | [docs/metrics.md](docs/metrics.md) reports exact measured LOC (`7,876` raw / `6,320` SLOC), FPA (`UFP=118`, `CAF=0.89`, `FP=105.02`), `60.18 SLOC/FP`, Basic COCOMO Organic (`16.63 PM`, `7.28 months` with honest calibration critique), and Putnam applicability analysis. No invented real-time hours/cost figures are claimed. |
 
-### 23.2 PO1–PO11 and PSO1–PSO3 Mapping *(Awaiting Official Department Verbatim Statements)*
+### 23.2 PO1–PO11 and PSO1–PSO3 Mapping
 
-> **Transparency Note:** Official verbatim department **PO1–PO11** and **PSO1–PSO3** statements have **not** been provided in this repository/conversation yet. Rather than inventing official department wording or inflating ratings, mappings below use standard tentative labels for an **individual** B.Tech project and must be aligned verbatim with your department handbook before final print.
-
-| Outcome | Preliminary Assessment | Evidence / Honest Limitation |
-|---|---|---|
-| **PO1** (Engineering Knowledge) | Strong | Core Java 17 OOP, collections (`ArrayList`, `HashSet`, `LinkedHashMap`), DBMS normalization, SQL aggregates, and JDBC. |
-| **PO2** (Problem Analysis) | Strong | Identified equal-split rounding (`₹100 ÷ 3`), `FOR UPDATE` lock ordering, Test Connection password overwrite, and SQL wildcard issues. |
-| **PO3** (Design/Development) | Strong | 5-layer architecture, 4-table InnoDB schema, 10 PlantUML diagrams, pure Swing layouts (zero `setBounds()`). |
-| **PO4** (Investigation) | Partial | Existing tool comparison + 73 automated pure-Java checks passed; **live MySQL cases (`TC-28`–`TC-40`) still pending local execution**. |
-| **PO5** (Engineering Tool Usage) | Strong | JDK 17, Swing/`Graphics2D`, MySQL/Connector-J, Git/GitHub, PlantUML. |
-| **PO6** (Engineer & Society) | Limited | Indirect support for personal financial awareness (SDG 12/8); no real-world user study conducted. |
-| **PO7** (Ethics) | Moderate | No hardcoded passwords, `.gitignore` hygiene, SQL/HTML escaping, honest `NOT EXECUTED` test reporting. |
-| **PO8** (Individual & Teamwork) | Partial *(Individual)* | Demonstrates individual execution only — **teamwork not applicable** to a solo project. |
-| **PO9** (Communication) | Strong | Consistent `README.md`, `SRS.md`, `docs/`, `PROJECT_REPORT.md`, and viva preparation guide. |
-| **PO10** (Project Management) | Moderate | Delivered incrementally across 5 stages with Git commit history. |
-| **PO11** (Lifelong Learning) | Moderate | Self-learned `BigDecimal` paise arithmetic, strict `java.time` parsing, and InnoDB row locking. |
-| **PSO1, PSO2, PSO3** | **Pending Official Text** | Insert verbatim Computer Engineering department PSO1–PSO3 statements before marking achieved. |
+| PO / PSO | Outcome Focus *(Standard NBA Category)* | Demonstrated | Specific Evidence in ExpenseMate | Short Justification |
+|---|---|---|---|---|
+| **PO1** | Engineering Knowledge | **Yes** | `model/`, `dao/`, `database/expense_tracker.sql`, `Validation.java` | Applies core Java 17 OOP, collections (`ArrayList`, `HashSet`, `LinkedHashMap`), DBMS normalization, SQL aggregates, and JDBC. |
+| **PO2** | Problem Analysis | **Yes** | `docs/SRS.md`, `Validation.calculateEqualSplitShares`, `ReceivableDAO.recordPayment` | Analyzes manual tracking errors, equal-split rounding (`₹100 ÷ 3`), `FOR UPDATE` lock ordering, Test Connection overwrite, and `LIKE` wildcard edge cases. |
+| **PO3** | Design / Development of Solutions | **Yes** | `docs/architecture.md`, `docs/diagrams/*.puml`, 4-table InnoDB schema, Swing GUI | Designs a 5-layer Data-Centred + Call-and-Return solution with zero `setBounds()` layouts and exact `BigDecimal` handling. |
+| **PO4** | Investigation | **Partial** | `tests/*.java` (73/73 PASS), Section 7 study, `docs/testing.md` | Compares 4 existing tools and verifies 73 unit checks; live MySQL cases (`TC-28`–`TC-40`) remain unexecuted in the sandbox. |
+| **PO5** | Engineering Tool Usage | **Yes** | JDK 17, Swing/`Graphics2D`, MySQL Connector/J `8.4.0`, Git/GitHub, PlantUML | Appropriately uses standard engineering tools without unnecessary external frameworks. |
+| **PO6** | Engineer and Society | **Limited** | Section 22 (SDG 12 & SDG 8) | Indirectly supports personal financial awareness; no user study or societal trial was conducted. |
+| **PO7** | Ethics | **Yes** | `.gitignore`, `DBConnection.java`, `UITheme.escapeHtml`, `docs/testing.md` | Protects DB credentials, escapes SQL `LIKE` & Swing HTML strings, avoids fabricated metrics, and reports unexecuted tests honestly. |
+| **PO8** | Individual and Teamwork | **Partial (Individual)** | Entire repository, Git history (`shanbyte/ExpenseMate`) | Demonstrates self-directed individual engineering; collaborative teamwork is **not** applicable to a solo project. |
+| **PO9** | Communication | **Yes** | `README.md`, `docs/SRS.md`, `docs/java-concepts.md`, `PROJECT_REPORT.md` | Communicates design, requirements, metrics, testing status, and viva explanations clearly with 10 PlantUML diagrams. |
+| **PO10** | Project Management | **Partial** | `docs/architecture.md` (5 increments), Git commits | Executed incrementally with version control; no formal Gantt/budget/team-resource tracking was required. |
+| **PO11** | Lifelong Learning | **Yes** | `Validation.java` (`ResolverStyle.STRICT`), `ReceivableDAO.java` (`FOR UPDATE`) | Applies modern `java.time`, `BigDecimal` paise arithmetic, and InnoDB row-level transaction locking beyond basic CRUD. |
+| **PSO1–PSO3** | Department-Specific Program Outcomes | **Not Verified** | — | Exact department-specific verbatim PSO1–PSO3 wording is not stored in this repository or conversation; align against the official handbook before marking achieved. |
 
 ## 24. Limitations
 - Single-user desktop app with no login/role-based authentication.

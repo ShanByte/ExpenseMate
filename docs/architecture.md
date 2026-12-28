@@ -82,6 +82,14 @@ ExpenseMate uses a **5-layer desktop architecture with the Data Access Object (D
 3. **DAO Layer:** Accepts validated `model` objects, borrows a JDBC `Connection` from `DBConnection`, executes parameterized SQL (`PreparedStatement`, plus `Statement` only for static `SHOW TABLES`), manages multi-step transactions (`setAutoCommit(false)`, `FOR UPDATE`, `commit`/`rollback`), and maps `ResultSet` rows back into `ArrayList<...>` model collections.
 4. **Refresh Propagation:** After any mutating operation (add, update, delete, split, payment, undo), the panel calls `mainFrame.refreshAllViews()` so Dashboard KPIs, tables, charts, and Person History stay synchronized from the actual MySQL state.
 
+### Architectural Styles Assessment (SEM CO 405.3)
+
+| Architectural Style | Implemented in ExpenseMate? | Honest Evidence |
+|---|---|---|
+| **Data-Centred (Repository)** | **Yes** | All three DAOs (`CategoryDAO`, `ExpenseDAO`, `ReceivableDAO`) operate on one central shared MySQL repository (`expense_tracker`). |
+| **Call-and-Return (Layered)** | **Yes** | Control flows via direct method calls down the stack (`Main → MainFrame/GUI → Validation → DAO → DBConnection → MySQL`) and returns model objects / lists. |
+| **Data-Flow (Pipe-and-Filter)** | **No** | ExpenseMate does **not** implement independent filter stages connected by data pipes/streams. Logical request/response movement is documented above, not built as a pipe-and-filter runtime architecture. |
+
 ### Key Architectural Trade-offs
 - **No Connection Pool:** `DBConnection.getConnection()` opens a new TCP connection per query and closes it immediately via `try-with-resources`. Ideal simplicity for a single-user local database, though slower over high-latency remote networks.
 - **Synchronous EDT Queries:** Simple and avoids Swing threading bugs; acceptable on `localhost`, though large remote queries would benefit from `SwingWorker`.

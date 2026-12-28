@@ -174,6 +174,26 @@ java -cp "out;lib/*" Main      # Windows
 7. **Overdue Highlight (`TC-40`):** Add a receivable with `lent_date` 10 days ago and `due_date` yesterday → confirm **Overdue Entries** KPI increments and the `Due Date` cell renders bold red with **`(!)`** in both `All Receivables` and `Person History`.
 8. **DB Settings Non-Mutating Test:** Open **DB Settings**, type a wrong host, click **Test Connection** (fails), click **Cancel** → verify active connection still works.
 
+### 5.6 Final Local Sign-Off Checklist (macOS / Windows / Linux)
+
+Mark each checkbox only **after** executing it against your live local MySQL instance:
+
+- [ ] **TC-28** — Add valid expense (`Lunch`, `₹140.00`, Food) → generated ID shown, Dashboard updates
+- [ ] **TC-29** — Update expense amount (`₹140.00` → `₹180.00`) → Summary & Dashboard update
+- [ ] **TC-30** — Delete expense via confirmation dialog → row removed, linked receivable `expense_id` becomes `NULL`
+- [ ] **TC-31** — Search `"zzz_none"` (empty dialog) and `"%"` (literal match, not wildcard) + **Clear Filters**
+- [ ] **TC-32** — Switch Month/Year in **Expense Summary** → `SUM`, `COUNT`, `AVG`, avg daily, and `Graphics2D` chart match SQL
+- [ ] **TC-33** — Equal split (`₹100 ÷ 3` exclude self → `33.34, 33.33, 33.33`) and custom split (`Amit: 250`, `Priya: 450` on `₹700`)
+- [ ] **TC-34** — Re-open **Split Expense** on `₹700` row → amber `"Already split"` banner; adding `₹1` blocked
+- [ ] **TC-35** — Partial payment (`₹200` on `₹450` → `Partial`) then full payment (`₹250` → `Received`)
+- [ ] **TC-36** — Undo `₹250` payment → reverts `Received` → `Partial` with `₹250.00` remaining
+- [ ] **TC-37** — Delete last entry for selected person → Person History header resets cleanly
+- [ ] **TC-38** — Fresh `expense_tracker.sql` install AND safe `migrate_v1_to_v2.sql` upgrade (preserving rows)
+- [ ] **TC-39** — Close and relaunch ExpenseMate → all records persist from MySQL
+- [ ] **TC-40** — Unsettled receivable with past `due_date` → overdue KPI increments and red `(!)` highlight appears
+- [ ] **SQL Check** — FK (`RESTRICT`, `SET NULL`, `CASCADE`), `CHECK` (`3819`), and `START TRANSACTION` / `ROLLBACK` checks from Sections 5.3 & 5.4
+- [ ] **DB Settings** — Wrong host + **Test Connection** + **Cancel** leaves working connection intact
+
 ---
 
 ## 6. Software Quality Attributes Evaluated

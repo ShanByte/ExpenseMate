@@ -213,16 +213,6 @@ java -cp "out;lib/*" Main
 - `SQLException` — Missing JDBC driver, wrong credentials (`1045`), unknown database (`1049`), missing table (`1146` → suggests `migrate_v1_to_v2.sql`), `CHECK` constraint violation (`3819`), stopped MySQL server (`08S01`). Translated into clear, credential-safe messages.
 - General `Exception` — Final safety net preventing crashes.
 
-## Documentation & Viva Pack
-
-- [PROJECT_REPORT.md](PROJECT_REPORT.md) — Consolidated 27-section report for Java & SEM submissions
-- [docs/SRS.md](docs/SRS.md) — IEEE-style SRS (`FR-01`–`FR-22`, `NFR-01`–`NFR-10`, RTM)
-- [docs/architecture.md](docs/architecture.md) — Incremental SDLC & 5-Layer Architecture
-- [docs/metrics.md](docs/metrics.md) — Exact measured LOC, FPA, Basic COCOMO & Putnam notes
-- [docs/testing.md](docs/testing.md) — Testing strategy & honest `PASS` / `NOT EXECUTED` matrix
-- [docs/java-concepts.md](docs/java-concepts.md) — Java/OOP/JDBC/Swing mapping & viva Q&A
-- `docs/diagrams/*.puml` — All 9 UML diagrams + ER diagram in editable PlantUML format
-
 ---
 
 ## Troubleshooting

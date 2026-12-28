@@ -13,7 +13,8 @@ USE expense_tracker;
 -- 3. Create Table 1: categories
 CREATE TABLE IF NOT EXISTS categories (
     category_id   INT PRIMARY KEY AUTO_INCREMENT,
-    category_name VARCHAR(50) NOT NULL UNIQUE
+    category_name VARCHAR(50) NOT NULL UNIQUE,
+    CONSTRAINT chk_categories_name_not_blank CHECK (CHAR_LENGTH(TRIM(category_name)) > 0)
 ) ENGINE=InnoDB;
 
 -- 4. Create Table 2: expenses
@@ -24,6 +25,7 @@ CREATE TABLE IF NOT EXISTS expenses (
     category_id  INT NOT NULL,
     expense_date DATE NOT NULL,
     description  VARCHAR(255) DEFAULT '',
+    CONSTRAINT chk_expenses_title_not_blank CHECK (CHAR_LENGTH(TRIM(title)) > 0),
     CONSTRAINT chk_expenses_amount_positive CHECK (amount > 0),
     CONSTRAINT fk_expenses_category
         FOREIGN KEY (category_id) REFERENCES categories(category_id)
@@ -45,8 +47,10 @@ CREATE TABLE IF NOT EXISTS receivables (
     status          ENUM('Pending', 'Partial', 'Received') NOT NULL DEFAULT 'Pending',
     description     VARCHAR(255) DEFAULT '',
     expense_id      INT NULL,
+    CONSTRAINT chk_receivables_person_not_blank CHECK (CHAR_LENGTH(TRIM(person_name)) > 0),
     CONSTRAINT chk_receivables_amount_positive CHECK (amount > 0),
     CONSTRAINT chk_receivables_received_valid CHECK (received_amount >= 0 AND received_amount <= amount),
+    CONSTRAINT chk_receivables_due_date_valid CHECK (due_date IS NULL OR due_date >= lent_date),
     CONSTRAINT fk_receivables_expense
         FOREIGN KEY (expense_id) REFERENCES expenses(expense_id)
         ON UPDATE CASCADE

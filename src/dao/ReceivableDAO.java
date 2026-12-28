@@ -5,6 +5,7 @@ import model.Receivable;
 import model.ReceivablePayment;
 import model.ReceivableSummaryData;
 import model.ReceivableSummaryData.PersonBalance;
+import utility.Validation;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -23,7 +24,32 @@ import java.util.List;
  * Uses JDBC transactions (commit/rollback) when recording or removing payments
  * so totals and Pending/Partial/Received statuses always stay consistent.
  */
-public class ReceivableDAO {
+public class ReceivableDAO implements CrudDAO<Receivable> {
+
+    @Override
+    public int insert(Receivable entity) throws SQLException {
+        return addReceivable(entity);
+    }
+
+    @Override
+    public Receivable findById(int id) throws SQLException {
+        return getReceivableById(id);
+    }
+
+    @Override
+    public List<Receivable> findAll() throws SQLException {
+        return searchReceivables(null, "All", null, null);
+    }
+
+    @Override
+    public boolean update(Receivable entity) throws SQLException {
+        return updateReceivable(entity);
+    }
+
+    @Override
+    public boolean delete(int id) throws SQLException {
+        return deleteReceivable(id);
+    }
 
     private static final String BASE_SELECT =
             "SELECT r.receivable_id, r.person_name, r.amount, r.received_amount, "
@@ -191,9 +217,8 @@ public class ReceivableDAO {
         try (Connection conn = DBConnection.getConnection()) {
             conn.setAutoCommit(false);
             try {
-                // Lock & verify current balance
+                // Lock parent receivable row FIRST before summing existing payments
                 BigDecimal totalAmount;
-                BigDecimal alreadyReceived = getTotalPaymentsForReceivable(conn, receivableId);
                 String checkSql = "SELECT amount FROM receivables WHERE receivable_id = ? FOR UPDATE";
                 try (PreparedStatement ps = conn.prepareStatement(checkSql)) {
                     ps.setInt(1, receivableId);
@@ -204,6 +229,7 @@ public class ReceivableDAO {
                         totalAmount = rs.getBigDecimal("amount");
                     }
                 }
+                BigDecimal alreadyReceived = getTotalPaymentsForReceivable(conn, receivableId);
 
                 BigDecimal remaining = totalAmount.subtract(alreadyReceived);
                 if (paymentAmount.compareTo(remaining) > 0) {
@@ -280,14 +306,9 @@ public class ReceivableDAO {
                     return false;
                 }
 
-                String delSql = "DELETE FROM receivable_payments WHERE payment_id = ?";
-                try (PreparedStatement ps = conn.prepareStatement(delSql)) {
-                    ps.setInt(1, paymentId);
-                    ps.executeUpdate();
-                }
-
+                // Lock parent receivable row before deleting payment & recalculating
                 BigDecimal totalAmount = BigDecimal.ZERO;
-                String amtSql = "SELECT amount FROM receivables WHERE receivable_id = ?";
+                String amtSql = "SELECT amount FROM receivables WHERE receivable_id = ? FOR UPDATE";
                 try (PreparedStatement ps = conn.prepareStatement(amtSql)) {
                     ps.setInt(1, receivableId);
                     try (ResultSet rs = ps.executeQuery()) {
@@ -296,11 +317,18 @@ public class ReceivableDAO {
                         }
                     }
                 }
+
+                String delSql = "DELETE FROM receivable_payments WHERE payment_id = ?";
+                try (PreparedStatement ps = conn.prepareStatement(delSql)) {
+                    ps.setInt(1, paymentId);
+                    ps.executeUpdate();
+                }
+
                 recalculateReceivableStatus(conn, receivableId, totalAmount);
 
                 conn.commit();
                 return true;
-            } catch (SQLException ex) {
+            } catch (RuntimeException | SQLException ex) {
                 conn.rollback();
                 throw ex;
             } finally {
@@ -353,6 +381,25 @@ public class ReceivableDAO {
     }
 
     /**
+     * Retrieves all existing receivable entries linked to a specific expense ID.
+     * Used by SplitExpenseDialog to warn about and prevent accidental over-splitting.
+     */
+    public List<Receivable> getReceivablesForExpense(int expenseId) throws SQLException {
+        String sql = BASE_SELECT + "WHERE r.expense_id = ? ORDER BY r.receivable_id ASC";
+        List<Receivable> list = new ArrayList<>();
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, expenseId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapReceivable(rs));
+                }
+            }
+        }
+        return list;
+    }
+
+    /**
      * Searches receivables by person keyword, status, and optional lent-date range.
      */
     public List<Receivable> searchReceivables(String personKeyword, String statusFilter,
@@ -361,8 +408,8 @@ public class ReceivableDAO {
         List<Object> params = new ArrayList<>();
 
         if (personKeyword != null && !personKeyword.trim().isEmpty()) {
-            sql.append("AND r.person_name LIKE ? ");
-            params.add("%" + personKeyword.trim() + "%");
+            sql.append("AND r.person_name LIKE ? ESCAPE '\\\\' ");
+            params.add("%" + Validation.escapeSqlLikePattern(personKeyword.trim()) + "%");
         }
         if (statusFilter != null && !statusFilter.isBlank() && !"All".equalsIgnoreCase(statusFilter)) {
             sql.append("AND r.status = ? ");
@@ -474,7 +521,7 @@ public class ReceivableDAO {
                         + "FROM receivables ");
         boolean hasFilter = (searchKeyword != null && !searchKeyword.trim().isEmpty());
         if (hasFilter) {
-            sql.append("WHERE person_name LIKE ? ");
+            sql.append("WHERE person_name LIKE ? ESCAPE '\\\\' ");
         }
         sql.append("GROUP BY LOWER(TRIM(person_name)) ");
         sql.append("ORDER BY (SUM(amount) - SUM(received_amount)) DESC, display_name ASC");
@@ -483,7 +530,7 @@ public class ReceivableDAO {
         try (Connection conn = DBConnection.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql.toString())) {
             if (hasFilter) {
-                ps.setString(1, "%" + searchKeyword.trim() + "%");
+                ps.setString(1, "%" + Validation.escapeSqlLikePattern(searchKeyword.trim()) + "%");
             }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {

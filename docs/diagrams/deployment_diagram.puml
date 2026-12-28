@@ -1,0 +1,25 @@
+@startuml deployment_diagram
+title ExpenseMate - UML Deployment Diagram
+
+node "User Desktop / Laptop\n(Windows / macOS / Linux)" as Host {
+  node "Java Runtime Environment (JRE 17+)" as JRE {
+    artifact "ExpenseMate Bytecode\n(out/*.class)" as App
+    artifact "mysql-connector-j-8.4.0.jar\n(lib/)" as Jar
+  }
+
+  artifact "config/db.properties\n(optional local config)" as Props
+
+  node "MySQL Server 8.0+ (localhost:3306)" as MySQLNode {
+    database "expense_tracker" as DB {
+      artifact "categories" as T1
+      artifact "expenses" as T2
+      artifact "receivables" as T3
+      artifact "receivable_payments" as T4
+    }
+  }
+}
+
+App --> Jar : Classpath (-cp)
+App ..> Props : Reads credentials
+Jar --> MySQLNode : JDBC over TCP/IP\njdbc:mysql://localhost:3306/expense_tracker
+@enduml

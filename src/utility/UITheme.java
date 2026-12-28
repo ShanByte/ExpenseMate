@@ -99,6 +99,20 @@ public final class UITheme {
     }
 
     /**
+     * Escapes special HTML characters before embedding user text in Swing HTML labels.
+     */
+    public static String escapeHtml(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+
+    /**
      * Formats a plain numeric amount without symbol for text field editing.
      */
     public static String formatPlainAmount(BigDecimal amount) {

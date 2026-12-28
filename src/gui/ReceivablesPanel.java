@@ -22,6 +22,8 @@ import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import java.awt.BorderLayout;
@@ -103,6 +105,7 @@ public class ReceivablesPanel extends JPanel {
     private final JTextField dueDateField = UITheme.createTextField(12);
     private final JLabel linkedExpenseLabel = new JLabel("None (Standalone entry)");
     private final JTextArea descriptionArea = new JTextArea(4, 24);
+    private final JLabel descCharCountLabel = new JLabel("0 / " + Validation.MAX_DESCRIPTION_LENGTH + " characters");
     private final JButton saveFormBtn = UITheme.createPrimaryButton("Save Entry");
     private int editingReceivableId = 0;
     private Integer linkedExpenseId = null;
@@ -306,7 +309,7 @@ public class ReceivablesPanel extends JPanel {
         allTable.getColumnModel().getColumn(4).setCellRenderer(UITheme.createAlignedRenderer(SwingConstants.RIGHT));
         allTable.getColumnModel().getColumn(5).setCellRenderer(new StatusBadgeRenderer());
         allTable.getColumnModel().getColumn(6).setCellRenderer(UITheme.createAlignedRenderer(SwingConstants.CENTER));
-        allTable.getColumnModel().getColumn(7).setCellRenderer(UITheme.createAlignedRenderer(SwingConstants.CENTER));
+        allTable.getColumnModel().getColumn(7).setCellRenderer(new DueDateCellRenderer(5));
 
         allTable.addMouseListener(new MouseAdapter() {
             @Override
@@ -452,6 +455,7 @@ public class ReceivablesPanel extends JPanel {
         personGivenTable.getColumnModel().getColumn(3).setCellRenderer(UITheme.createAlignedRenderer(SwingConstants.RIGHT));
         personGivenTable.getColumnModel().getColumn(4).setCellRenderer(UITheme.createAlignedRenderer(SwingConstants.RIGHT));
         personGivenTable.getColumnModel().getColumn(5).setCellRenderer(new StatusBadgeRenderer());
+        personGivenTable.getColumnModel().getColumn(6).setCellRenderer(new DueDateCellRenderer(5));
         JScrollPane gScroll = new JScrollPane(personGivenTable);
         gScroll.setBorder(BorderFactory.createLineBorder(UITheme.CARD_BORDER, 1));
         givenPanel.add(givenHeader, BorderLayout.NORTH);
@@ -563,6 +567,23 @@ public class ReceivablesPanel extends JPanel {
         descriptionArea.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
         JScrollPane descScroll = new JScrollPane(descriptionArea);
         descScroll.setBorder(BorderFactory.createLineBorder(new Color(203, 213, 225), 1));
+        descCharCountLabel.setFont(UITheme.FONT_SMALL);
+        descCharCountLabel.setForeground(UITheme.TEXT_MUTED);
+        descriptionArea.getDocument().addDocumentListener(new DocumentListener() {
+            private void updateCount() {
+                int len = descriptionArea.getText().length();
+                descCharCountLabel.setText(len + " / " + Validation.MAX_DESCRIPTION_LENGTH + " characters");
+                descCharCountLabel.setForeground(len > Validation.MAX_DESCRIPTION_LENGTH
+                        ? UITheme.DANGER : UITheme.TEXT_MUTED);
+            }
+            @Override public void insertUpdate(DocumentEvent e) { updateCount(); }
+            @Override public void removeUpdate(DocumentEvent e) { updateCount(); }
+            @Override public void changedUpdate(DocumentEvent e) { updateCount(); }
+        });
+        JPanel descWrap = new JPanel(new BorderLayout(0, 4));
+        descWrap.setOpaque(false);
+        descWrap.add(descScroll, BorderLayout.CENTER);
+        descWrap.add(descCharCountLabel, BorderLayout.SOUTH);
 
         addFormRow(form, gbc, 0, "Person Name *:", personNameCombo);
         addFormRow(form, gbc, 1, "Amount (" + UITheme.CURRENCY_SYMBOL + ") *:", amountField);
@@ -573,7 +594,7 @@ public class ReceivablesPanel extends JPanel {
         gbc.gridx = 0; gbc.gridy = 5; gbc.weightx = 0; gbc.anchor = GridBagConstraints.NORTHWEST;
         form.add(UITheme.createFormLabel("Reason / Notes:"), gbc);
         gbc.gridx = 1; gbc.weightx = 1; gbc.anchor = GridBagConstraints.WEST;
-        form.add(descScroll, gbc);
+        form.add(descWrap, gbc);
 
         formCard.add(form, BorderLayout.CENTER);
 
@@ -757,6 +778,18 @@ public class ReceivablesPanel extends JPanel {
         personHeadingLabel.setText("History with " + personName);
         try {
             personReceivables = receivableDAO.getReceivablesByPerson(personName);
+            if (personReceivables.isEmpty()) {
+                selectedPersonName = null;
+                personHeadingLabel.setText("Select a person to view full history");
+                personGivenModel.setRowCount(0);
+                personPaymentsModel.setRowCount(0);
+                personPayments = new ArrayList<>();
+                personLentVal.setText(UITheme.formatCurrency(BigDecimal.ZERO));
+                personReceivedVal.setText(UITheme.formatCurrency(BigDecimal.ZERO));
+                personRemainingVal.setText(UITheme.formatCurrency(BigDecimal.ZERO));
+                personEntriesVal.setText("0");
+                return;
+            }
             personPayments = receivableDAO.getPaymentsByPerson(personName);
 
             BigDecimal totalLent = BigDecimal.ZERO;
@@ -1067,6 +1100,56 @@ public class ReceivablesPanel extends JPanel {
                         c.setForeground(UITheme.TEXT_PRIMARY);
                     }
                 }
+            }
+            return c;
+        }
+    }
+
+    /**
+     * Highlights overdue due dates in bold red for unsettled receivables.
+     */
+    private static class DueDateCellRenderer extends DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
+        private final int statusColumnIndex;
+
+        DueDateCellRenderer(int statusColumnIndex) {
+            this.statusColumnIndex = statusColumnIndex;
+        }
+
+        @Override
+        public Component getTableCellRendererComponent(JTable table, Object value,
+                                                       boolean isSelected, boolean hasFocus,
+                                                       int row, int column) {
+            Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+            setHorizontalAlignment(SwingConstants.CENTER);
+            setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
+
+            boolean overdue = false;
+            String dateStr = (value == null) ? "" : value.toString().trim();
+            Object statusObj = table.getValueAt(row, statusColumnIndex);
+            String status = (statusObj == null) ? "" : statusObj.toString();
+            if (!Receivable.STATUS_RECEIVED.equals(status) && !dateStr.isEmpty() && !"—".equals(dateStr)) {
+                try {
+                    LocalDate due = Validation.validateDate(dateStr);
+                    overdue = due.isBefore(LocalDate.now());
+                } catch (RuntimeException ignored) {
+                    overdue = false;
+                }
+            }
+
+            if (isSelected) {
+                c.setBackground(UITheme.TABLE_SELECTION_BG);
+                c.setForeground(overdue ? UITheme.DANGER : UITheme.TABLE_SELECTION_FG);
+                setFont(overdue ? UITheme.FONT_BODY_BOLD : UITheme.FONT_BODY);
+            } else if (overdue) {
+                c.setBackground(new Color(254, 242, 242));
+                c.setForeground(UITheme.DANGER);
+                setFont(UITheme.FONT_BODY_BOLD);
+                setText(dateStr + " (!)");
+            } else {
+                c.setBackground((row % 2 == 0) ? Color.WHITE : UITheme.TABLE_ALT_ROW);
+                c.setForeground(UITheme.TEXT_PRIMARY);
+                setFont(UITheme.FONT_BODY);
             }
             return c;
         }

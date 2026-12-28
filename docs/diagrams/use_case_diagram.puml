@@ -1,0 +1,41 @@
+@startuml use_case_diagram
+title ExpenseMate - UML Use Case Diagram
+left to right direction
+
+actor "Personal User" as User
+
+rectangle "ExpenseMate Desktop System" {
+  usecase "View Dashboard KPIs\n& Recent Transactions" as UC1
+  usecase "Add Expense" as UC2
+  usecase "View All Expenses" as UC3
+  usecase "Search & Filter Expenses" as UC4
+  usecase "Update Expense" as UC5
+  usecase "Delete Expense" as UC6
+  usecase "View Monthly & Category\nSummary (Graphics2D)" as UC7
+  usecase "Split Shared Expense\n(Equal / Custom)" as UC8
+  usecase "Manage Receivables\n(Add / Edit / Delete)" as UC9
+  usecase "Record Partial or\nFull Repayment" as UC10
+  usecase "Undo Repayment" as UC11
+  usecase "View Person-Wise\nHistory & Ledger" as UC12
+  usecase "Configure & Test\nMySQL Settings" as UC13
+
+  UC8 ..> UC9 : <<include>>
+  UC10 ..> UC9 : <<extend>>
+  UC11 ..> UC9 : <<extend>>
+  UC4 ..> UC3 : <<extend>>
+}
+
+User --> UC1
+User --> UC2
+User --> UC3
+User --> UC4
+User --> UC5
+User --> UC6
+User --> UC7
+User --> UC8
+User --> UC9
+User --> UC10
+User --> UC11
+User --> UC12
+User --> UC13
+@enduml

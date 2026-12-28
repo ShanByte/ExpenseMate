@@ -1,0 +1,27 @@
+@startuml component_diagram
+title ExpenseMate - UML Component Diagram
+
+package "ExpenseMate Desktop Application (Java 17)" {
+  component "Main Entry\n(Main.java)" as Main
+  component "Swing GUI Layer\n(gui/*)" as GUI
+  component "Validation & Theme Utilities\n(utility/*)" as Util
+  component "DAO Layer\n(CrudDAO, ExpenseDAO,\nCategoryDAO, ReceivableDAO)" as DAO
+  component "Model Layer\n(BaseEntity, Expense, Category,\nReceivable, ReceivablePayment)" as Model
+  component "DB Configuration & Pool\n(DBConnection, DatabaseConfigDialog)" as DBComp
+}
+
+component "MySQL Connector/J\n(lib/mysql-connector-j-8.4.0.jar)" as Driver
+database "MySQL Server\n(expense_tracker DB)" as MySQL
+file "config/db.properties\n(Local, Gitignored)" as Config
+
+Main --> GUI
+GUI --> Util
+GUI --> DAO
+GUI --> Model
+DAO --> Model
+DAO --> DBComp
+DAO --> Util
+DBComp ..> Config : reads/writes
+DBComp --> Driver : JDBC API
+Driver --> MySQL : TCP localhost:3306
+@enduml

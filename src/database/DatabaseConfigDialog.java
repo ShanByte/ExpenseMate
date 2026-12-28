@@ -31,12 +31,13 @@ public class DatabaseConfigDialog extends JDialog {
     private final JTextField userField;
     private final JPasswordField passwordField;
     private final JCheckBox saveToFileCheck;
+    private final JCheckBox keepPasswordCheck;
     private final JLabel statusLabel;
     private boolean connectionUpdated = false;
 
     public DatabaseConfigDialog(JFrame owner) {
         super(owner, "MySQL Database Settings", true);
-        setSize(470, 400);
+        setSize(480, 430);
         setLocationRelativeTo(owner);
         setResizable(false);
         setLayout(new BorderLayout(0, 12));
@@ -86,6 +87,20 @@ public class DatabaseConfigDialog extends JDialog {
                 BorderFactory.createEmptyBorder(6, 10, 6, 10)
         ));
 
+        keepPasswordCheck = new JCheckBox("Keep existing configured password",
+                DBConnection.hasPasswordConfigured());
+        keepPasswordCheck.setOpaque(false);
+        keepPasswordCheck.setFont(UITheme.FONT_SMALL);
+        keepPasswordCheck.setForeground(UITheme.TEXT_SECONDARY);
+        keepPasswordCheck.setVisible(DBConnection.hasPasswordConfigured());
+        passwordField.setEnabled(!keepPasswordCheck.isSelected());
+        keepPasswordCheck.addActionListener(e -> {
+            passwordField.setEnabled(!keepPasswordCheck.isSelected());
+            if (keepPasswordCheck.isSelected()) {
+                passwordField.setText("");
+            }
+        });
+
         saveToFileCheck = new JCheckBox("Save settings to config/db.properties", true);
         saveToFileCheck.setOpaque(false);
         saveToFileCheck.setFont(UITheme.FONT_SMALL);
@@ -99,6 +114,11 @@ public class DatabaseConfigDialog extends JDialog {
 
         gbc.gridx = 1;
         gbc.gridy = 5;
+        gbc.weightx = 1.0;
+        form.add(keepPasswordCheck, gbc);
+
+        gbc.gridx = 1;
+        gbc.gridy = 6;
         gbc.weightx = 1.0;
         form.add(saveToFileCheck, gbc);
 
@@ -152,7 +172,9 @@ public class DatabaseConfigDialog extends JDialog {
         String port = portField.getText().trim();
         String dbName = dbNameField.getText().trim();
         String user = userField.getText().trim();
-        String password = new String(passwordField.getPassword());
+        String password = (keepPasswordCheck.isVisible() && keepPasswordCheck.isSelected())
+                ? DBConnection.getConfiguredPasswordForInternalUse()
+                : new String(passwordField.getPassword());
 
         try {
             int portNum = Integer.parseInt(port);
@@ -169,22 +191,25 @@ public class DatabaseConfigDialog extends JDialog {
             return;
         }
 
-        try {
-            DBConnection.saveConfiguration(host, port, dbName, user, password,
-                    closeOnSuccess && saveToFileCheck.isSelected());
-        } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this,
-                    "Could not write config/db.properties: " + ex.getMessage(),
-                    "Configuration Warning", JOptionPane.WARNING_MESSAGE);
-        }
-
-        String error = DBConnection.testConnection();
+        // Test WITHOUT mutating active runtime configuration first!
+        String error = DBConnection.testConnection(host, port, dbName, user, password);
         if (error == null) {
-            statusLabel.setText("Connected: " + DBConnection.getDisplayUrl());
+            if (closeOnSuccess) {
+                try {
+                    DBConnection.saveConfiguration(host, port, dbName, user, password,
+                            saveToFileCheck.isSelected());
+                } catch (IOException ex) {
+                    JOptionPane.showMessageDialog(this,
+                            "Could not write config/db.properties: " + ex.getMessage(),
+                            "Configuration Warning", JOptionPane.WARNING_MESSAGE);
+                }
+                connectionUpdated = true;
+            }
+            String displayUrl = "jdbc:mysql://" + host + ":" + port + "/" + dbName;
+            statusLabel.setText("Connected: " + displayUrl);
             statusLabel.setForeground(UITheme.SUCCESS);
-            connectionUpdated = true;
             JOptionPane.showMessageDialog(this,
-                    "Successfully connected to " + DBConnection.getDisplayUrl() + ".",
+                    "Successfully connected to " + displayUrl + ".",
                     "Connection Successful", JOptionPane.INFORMATION_MESSAGE);
             if (closeOnSuccess) {
                 dispose();

@@ -1,0 +1,47 @@
+@startuml er_diagram
+title ExpenseMate - Entity Relationship Diagram (MySQL: expense_tracker)
+hide circle
+skinparam linetype ortho
+
+entity "categories" as categories {
+  * category_id : INT <<PK, AUTO_INCREMENT>>
+  --
+  * category_name : VARCHAR(50) <<UNIQUE, NOT NULL, CHECK not blank>>
+}
+
+entity "expenses" as expenses {
+  * expense_id : INT <<PK, AUTO_INCREMENT>>
+  --
+  * title : VARCHAR(100) <<NOT NULL, CHECK not blank>>
+  * amount : DECIMAL(10,2) <<NOT NULL, CHECK > 0>>
+  * category_id : INT <<FK -> categories.category_id, NOT NULL>>
+  * expense_date : DATE <<NOT NULL, INDEX>>
+    description : VARCHAR(255) <<DEFAULT ''>>
+}
+
+entity "receivables" as receivables {
+  * receivable_id : INT <<PK, AUTO_INCREMENT>>
+  --
+  * person_name : VARCHAR(100) <<NOT NULL, INDEX, CHECK not blank>>
+  * amount : DECIMAL(10,2) <<NOT NULL, CHECK > 0>>
+  * received_amount : DECIMAL(10,2) <<NOT NULL, DEFAULT 0.00>>
+  * lent_date : DATE <<NOT NULL, INDEX>>
+    due_date : DATE <<NULL, INDEX, CHECK >= lent_date>>
+  * status : ENUM('Pending','Partial','Received') <<NOT NULL, INDEX>>
+    description : VARCHAR(255) <<DEFAULT ''>>
+    expense_id : INT <<FK -> expenses.expense_id, NULL>>
+}
+
+entity "receivable_payments" as payments {
+  * payment_id : INT <<PK, AUTO_INCREMENT>>
+  --
+  * receivable_id : INT <<FK -> receivables.receivable_id, NOT NULL>>
+  * payment_amount : DECIMAL(10,2) <<NOT NULL, CHECK > 0>>
+  * payment_date : DATE <<NOT NULL, INDEX>>
+    note : VARCHAR(255) <<DEFAULT ''>>
+}
+
+categories ||--o{ expenses : "categorizes\n(ON DELETE RESTRICT)"
+expenses |o--o{ receivables : "optionally splits into\n(ON DELETE SET NULL)"
+receivables ||--o{ payments : "settled by\n(ON DELETE CASCADE)"
+@enduml

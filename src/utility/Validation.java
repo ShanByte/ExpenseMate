@@ -10,6 +10,11 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Centralized input validation utility for ExpenseMate.
@@ -37,11 +42,11 @@ public final class Validation {
      */
     public static String validateTitle(String rawTitle) {
         if (rawTitle == null || rawTitle.trim().isEmpty()) {
-            throw new IllegalArgumentException("Expense title cannot be empty.");
+            throw new InvalidInputException("Title", "Expense title cannot be empty.");
         }
         String cleaned = rawTitle.trim();
         if (cleaned.length() > MAX_TITLE_LENGTH) {
-            throw new IllegalArgumentException(
+            throw new InvalidInputException("Title",
                     "Expense title cannot exceed " + MAX_TITLE_LENGTH + " characters.");
         }
         return cleaned;
@@ -251,14 +256,78 @@ public final class Validation {
      */
     public static String validatePersonName(String rawName) {
         if (rawName == null || rawName.trim().isEmpty()) {
-            throw new IllegalArgumentException("Person name cannot be empty.");
+            throw new InvalidInputException("Person Name", "Person name cannot be empty.");
         }
         String cleaned = rawName.trim().replaceAll("\\s+", " ");
         if (cleaned.length() > MAX_TITLE_LENGTH) {
-            throw new IllegalArgumentException(
+            throw new InvalidInputException("Person Name",
                     "Person name cannot exceed " + MAX_TITLE_LENGTH + " characters.");
         }
         return cleaned;
+    }
+
+    /**
+     * Ensures there are no duplicate names (case-insensitive) when splitting an expense.
+     */
+    public static void validateUniquePersonNames(List<String> names) {
+        Set<String> seen = new HashSet<>();
+        for (String name : names) {
+            String key = name.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ENGLISH);
+            if (!seen.add(key)) {
+                throw new InvalidInputException("Person Names",
+                        "Duplicate person name '" + name + "' found. Each person should appear once.");
+            }
+        }
+    }
+
+    /**
+     * Calculates exact equal-split shares in currency units (2 decimal places),
+     * handling rounding remainders accurately without losing or inventing paise/cents.
+     *
+     * Rules:
+     * - When includeMyself is false: remainder paise are assigned +0.01 to the first
+     *   N friends so that all friends' shares sum exactly to totalAmount.
+     * - When includeMyself is true: each friend receives the floored equal share, and
+     *   the payer absorbs any rounding remainder so friends are never overcharged.
+     *
+     * Example:
+     * - 100.00 / 3 friends (exclude self) -> [33.34, 33.33, 33.33] (sum = 100.00)
+     * - 100.00 / 2 friends + self (3 ppl) -> [33.33, 33.33] (payer share = 33.34)
+     */
+    public static List<BigDecimal> calculateEqualSplitShares(BigDecimal totalAmount,
+                                                             int friendCount,
+                                                             boolean includeMyself) {
+        validateAmount(totalAmount);
+        if (friendCount <= 0) {
+            throw new InvalidInputException("Friends", "At least one friend is required to split an expense.");
+        }
+        int divisor = includeMyself ? (friendCount + 1) : friendCount;
+        BigDecimal total = totalAmount.setScale(2, RoundingMode.HALF_UP);
+        long totalPaise = total.movePointRight(2).longValueExact();
+        long basePaise = totalPaise / divisor;
+        long remainderPaise = totalPaise % divisor;
+
+        List<BigDecimal> shares = new ArrayList<>(friendCount);
+        for (int i = 0; i < friendCount; i++) {
+            long sharePaise = basePaise;
+            if (!includeMyself && i < remainderPaise) {
+                sharePaise += 1;
+            }
+            shares.add(BigDecimal.valueOf(sharePaise, 2));
+        }
+        return shares;
+    }
+
+    /**
+     * Escapes SQL LIKE wildcard characters (backslash, %, _) so user search text matches literally.
+     */
+    public static String escapeSqlLikePattern(String rawText) {
+        if (rawText == null) {
+            return "";
+        }
+        return rawText.replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 
     /**

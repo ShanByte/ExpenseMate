@@ -60,9 +60,9 @@ public class RecordPaymentDialog extends JDialog {
         title.setFont(UITheme.FONT_SECTION);
         title.setForeground(UITheme.TEXT_PRIMARY);
         JLabel sub = new JLabel("<html>Entry #" + receivable.getReceivableId()
-                + " • Total: <b>" + UITheme.formatCurrency(receivable.getAmount()) + "</b>"
-                + " • Received: <b>" + UITheme.formatCurrency(receivable.getReceivedAmount()) + "</b>"
-                + " • Remaining: <b style='color:#dc2626'>" + UITheme.formatCurrency(remaining) + "</b></html>");
+                + " &bull; Total: <b>" + UITheme.formatCurrency(receivable.getAmount()) + "</b>"
+                + " &bull; Received: <b>" + UITheme.formatCurrency(receivable.getReceivedAmount()) + "</b>"
+                + " &bull; Remaining: <b style='color:#dc2626'>" + UITheme.formatCurrency(remaining) + "</b></html>");
         sub.setFont(UITheme.FONT_SMALL);
         sub.setForeground(UITheme.TEXT_SECONDARY);
         header.add(title, BorderLayout.NORTH);

@@ -4,6 +4,7 @@ import database.DBConnection;
 import model.Expense;
 import model.ExpenseSummaryData;
 import model.ExpenseSummaryData.CategoryTotal;
+import utility.Validation;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,7 +23,32 @@ import java.util.List;
  * Data Access Object (DAO) for the 'expenses' table.
  * Implements full CRUD, parameterized search/filtering, and SQL aggregate analytics.
  */
-public class ExpenseDAO {
+public class ExpenseDAO implements CrudDAO<Expense> {
+
+    @Override
+    public int insert(Expense entity) throws SQLException {
+        return addExpense(entity);
+    }
+
+    @Override
+    public Expense findById(int id) throws SQLException {
+        return getExpenseById(id);
+    }
+
+    @Override
+    public List<Expense> findAll() throws SQLException {
+        return getAllExpenses();
+    }
+
+    @Override
+    public boolean update(Expense entity) throws SQLException {
+        return updateExpense(entity);
+    }
+
+    @Override
+    public boolean delete(int id) throws SQLException {
+        return deleteExpense(id);
+    }
 
     private static final String BASE_SELECT =
             "SELECT e.expense_id, e.title, e.amount, e.category_id, c.category_name, "
@@ -199,8 +225,8 @@ public class ExpenseDAO {
             params.add(expenseId);
         }
         if (titleKeyword != null && !titleKeyword.trim().isEmpty()) {
-            sql.append("AND e.title LIKE ? ");
-            params.add("%" + titleKeyword.trim() + "%");
+            sql.append("AND e.title LIKE ? ESCAPE '\\\\' ");
+            params.add("%" + Validation.escapeSqlLikePattern(titleKeyword.trim()) + "%");
         }
         if (categoryId != null && categoryId > 0) {
             sql.append("AND e.category_id = ? ");

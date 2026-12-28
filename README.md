@@ -1,6 +1,6 @@
-# ExpenseMate – Personal Expense Tracking and Management System
+# ExpenseMate – Personal Finance, Expense Sharing and Management System
 
-ExpenseMate is a standalone Java desktop application built for a Second-Year B.Tech Computer Engineering mini-project. It helps individuals record, organize, search, update, delete, and analyze their daily personal expenses using **Java, Java Swing, JDBC, MySQL, and SQL**.
+ExpenseMate is a standalone Java 17 desktop application built for Second-Year B.Tech Computer Engineering evaluation in **Java Programming** and **Software Engineering and Modeling (SEM)**. It manages personal expenses, category analytics, shared-expense splitting, partial/full repayments, and per-person ledgers using **Java 17, Java Swing/AWT (`Graphics2D`), JDBC, MySQL, and SQL**.
 
 ---
 
@@ -38,14 +38,23 @@ ExpenseMate/
 ├── config/
 │   └── db.properties.example        # Template for local MySQL credentials
 ├── database/
-│   └── expense_tracker.sql          # Creates DB, tables, FK, default categories, optional sample data
+│   ├── expense_tracker.sql          # Full fresh schema (4 tables, FK/CHECK, 8 default categories)
+│   └── migrate_v1_to_v2.sql         # Safe non-destructive v1 -> v2 upgrade script
+├── docs/
+│   ├── SRS.md                       # Formal IEEE-style SRS & Requirement Traceability Matrix
+│   ├── architecture.md              # Incremental SDLC & 5-Layer Architecture
+│   ├── metrics.md                   # Measured LOC, Function Point Analysis & COCOMO
+│   ├── testing.md                   # QA strategy & PASS / NOT EXECUTED matrix
+│   ├── java-concepts.md             # Java/OOP/JDBC/Swing mapping & Viva Q&A
+│   └── diagrams/                    # 10 editable PlantUML (.puml) UML & ER diagrams
 ├── lib/
-│   └── README.txt                   # Instructions for placing mysql-connector-j-*.jar
+│   ├── README.txt                   # Instructions for placing mysql-connector-j-*.jar
+│   └── mysql-connector-j-8.4.0.jar  # Official JDBC driver (included locally)
 ├── src/
 │   ├── Main.java                    # EDT entry point, Look & Feel, DB startup check
 │   ├── database/
-│   │   ├── DBConnection.java        # Centralized JDBC connection manager
-│   │   └── DatabaseConfigDialog.java # In-app MySQL configuration & test dialog
+│   │   ├── DBConnection.java        # JDBC manager, env/file config, SHOW TABLES check
+│   │   └── DatabaseConfigDialog.java # In-app settings with non-mutating Test Connection
 │   ├── model/
 │   │   ├── BaseEntity.java          # Abstract parent class demonstrating inheritance
 │   │   ├── Category.java            # Category model extending BaseEntity
@@ -55,12 +64,14 @@ ExpenseMate/
 │   │   ├── ReceivablePayment.java   # Individual partial/full repayment entry
 │   │   └── ReceivableSummaryData.java # Receivables KPIs & per-person ledger balances
 │   ├── dao/
+│   │   ├── CrudDAO.java             # Generic CRUD interface implemented by DAOs
 │   │   ├── CategoryDAO.java         # JDBC operations for categories
-│   │   ├── ExpenseDAO.java          # CRUD, parameterized search, SQL aggregate analytics
-│   │   └── ReceivableDAO.java       # Transactional receivables & payment history DAO
+│   │   ├── ExpenseDAO.java          # CRUD, escaped LIKE search, SQL aggregate analytics
+│   │   └── ReceivableDAO.java       # Transactional (FOR UPDATE) receivables & payments DAO
 │   ├── utility/
-│   │   ├── Validation.java          # Input validation & strict exception handling
-│   │   └── UITheme.java             # Colors, fonts, currency formatting, Swing helpers
+│   │   ├── InvalidInputException.java # User-defined validation exception (carries fieldName)
+│   │   ├── Validation.java          # Strict validation, exact split rounding, LIKE escape
+│   │   └── UITheme.java             # Colors, fonts, currency format, HTML escaping
 │   └── gui/
 │       ├── MainFrame.java           # Main JFrame with sidebar navigation & CardLayout
 │       ├── Dashboard.java           # Module 1: Live KPIs, recent transactions, chart
@@ -108,9 +119,14 @@ You can also open `database/expense_tracker.sql` inside **MySQL Workbench** and 
 
 This script:
 1. Creates the `expense_tracker` database.
-2. Creates the `categories` and `expenses` tables with foreign key and `CHECK (amount > 0)` constraints.
+2. Creates all 4 tables (`categories`, `expenses`, `receivables`, `receivable_payments`) with foreign keys, indexes, and `CHECK` constraints (enforced on MySQL 8.0.16+).
 3. Inserts the 8 default categories: `Food`, `Transport`, `Education`, `Entertainment`, `Shopping`, `Healthcare`, `Bills`, `Other`.
-4. Includes optional sample records commented out at the bottom (uncomment them only if you want starter demo rows — by default the database starts empty).
+4. Starts cleanly with **zero sample rows** so you can add your own records immediately.
+
+If you are upgrading an older v1 database that only had `categories` and `expenses`, run the non-destructive migration script instead:
+```bash
+mysql -u root -p < database/migrate_v1_to_v2.sql
+```
 
 ### Step 3: Configure Database Credentials
 
@@ -171,16 +187,16 @@ java -cp "out;lib/*" Main
 3. **View & Search Expenses**
    - Full `JTable` listing all expenses from MySQL with total count and sum.
    - Parameterized search/filter by **Title**, **Expense ID**, **Category**, **Exact Date**, **Date Range (From–To)**, and **Amount Range (Min–Max)**, plus **Clear Filters**.
-   - **Edit Selected** (or double-click row), **Split Expense** (creates linked receivable entries for one or more friends with equal or custom shares), and **Delete Selected** with confirmation dialog.
+   - **Edit Selected** (or double-click row), **Split Expense** (equal split with exact paisa remainder distribution, or true per-person custom share table, plus duplicate-name and already-split warnings), and **Delete Selected** with confirmation dialog.
 4. **Update Expense**
    - Embedded searchable table to select any record directly (or open pre-populated from Dashboard / View Expenses).
    - Auto-populates all fields, validates modifications, saves to MySQL, and supports deleting or resetting the form.
 5. **Money to Receive (To Receive) & Person History**
-   - Supports **Pending**, **Partial**, and **Received** statuses with color-coded badges and overdue tracking.
+   - Supports **Pending**, **Partial**, and **Received** statuses with color-coded badges and **overdue `(!)` row highlighting**.
    - **All Receivables tab:** KPI cards (Total To Receive, Total Received, Partial Payments, Overdue), filters (person name, status, date range), **Record Payment** (partial or full), **Mark Received**, **Person History**, **Edit**, and **Delete**.
    - **Person History tab:** Searchable people ledger showing Total Lent, Received, Remaining Balance, and Overall Status; selecting any person displays every amount given (with linked Expense ID when split) and every partial/full repayment received with date & note (plus **Undo Selected Payment**).
-   - **Add / Edit Entry tab:** Editable person dropdown with autocomplete suggestions for existing contacts, Amount, Lent Date, Optional Due Date, Linked Expense indicator, and Notes.
-   - Uses JDBC transactions (`commit()` / `rollback()`) when recording or undoing payments so balances and statuses stay consistent.
+   - **Add / Edit Entry tab:** Editable person dropdown with autocomplete suggestions for existing contacts, Amount, Lent Date, Optional Due Date, Linked Expense indicator, and Notes with live character counter.
+   - Uses JDBC transactions (`setAutoCommit(false)`, `FOR UPDATE` row locking, `commit()` / `rollback()`) when recording or undoing payments so balances and statuses stay consistent.
 6. **Expense Summary & Analysis**
    - Select any **Month** (`All Months` or January–December) and **Year** (`All Years` or specific year).
    - Displays All-Time Total, Monthly/Period Total, Average Daily Expenditure, Highest Spending Category, and Transaction Count.
@@ -190,11 +206,22 @@ java -cp "out;lib/*" Main
 
 ## Exception Handling Highlights
 
+- `InvalidInputException` (user-defined, extends `IllegalArgumentException`) — Blank/too-long titles or person names, duplicate names in splits, and split-total errors, carrying the failing `fieldName`.
 - `NumberFormatException` — Non-numeric amounts or Expense IDs.
 - `DateTimeParseException` — Malformed or impossible calendar dates (`ResolverStyle.STRICT`).
-- `IllegalArgumentException` — Empty titles, zero/negative amounts, length limits, missing category, inverted date/amount ranges.
-- `SQLException` — Missing JDBC driver, wrong credentials (Error 1045), unknown database (Error 1049), stopped MySQL server (`08S01`). Translated into clear, credential-safe messages.
+- `IllegalArgumentException` — Zero/negative amounts, >2 decimals, overflow, overpayments, inverted date/amount ranges, due date before lent date.
+- `SQLException` — Missing JDBC driver, wrong credentials (`1045`), unknown database (`1049`), missing table (`1146` → suggests `migrate_v1_to_v2.sql`), `CHECK` constraint violation (`3819`), stopped MySQL server (`08S01`). Translated into clear, credential-safe messages.
 - General `Exception` — Final safety net preventing crashes.
+
+## Documentation & Viva Pack
+
+- [PROJECT_REPORT.md](PROJECT_REPORT.md) — Consolidated 27-section report for Java & SEM submissions
+- [docs/SRS.md](docs/SRS.md) — IEEE-style SRS (`FR-01`–`FR-22`, `NFR-01`–`NFR-10`, RTM)
+- [docs/architecture.md](docs/architecture.md) — Incremental SDLC & 5-Layer Architecture
+- [docs/metrics.md](docs/metrics.md) — Exact measured LOC, FPA, Basic COCOMO & Putnam notes
+- [docs/testing.md](docs/testing.md) — Testing strategy & honest `PASS` / `NOT EXECUTED` matrix
+- [docs/java-concepts.md](docs/java-concepts.md) — Java/OOP/JDBC/Swing mapping & viva Q&A
+- `docs/diagrams/*.puml` — All 9 UML diagrams + ER diagram in editable PlantUML format
 
 ---
 

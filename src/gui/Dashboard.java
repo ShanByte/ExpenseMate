@@ -376,6 +376,6 @@ public class Dashboard extends JPanel {
     }
 
     private String escapeHtml(String text) {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return UITheme.escapeHtml(text);
     }
 }

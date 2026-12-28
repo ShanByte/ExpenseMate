@@ -1,0 +1,214 @@
+@startuml class_diagram
+title ExpenseMate - UML Class Diagram (Matches Actual Phase 2 Codebase)
+skinparam classAttributeIconSize 0
+
+package "model" {
+  abstract class BaseEntity {
+    - id : int
+    # BaseEntity()
+    # BaseEntity(id : int)
+    + getId() : int
+    + setId(id : int) : void
+    + {abstract} getDisplayLabel() : String
+  }
+
+  class Category extends BaseEntity {
+    - categoryName : String
+    + getCategoryId() : int
+    + getCategoryName() : String
+    + toString() : String
+    + equals(obj : Object) : boolean
+  }
+
+  class Expense extends BaseEntity {
+    - title : String
+    - amount : BigDecimal
+    - categoryId : int
+    - categoryName : String
+    - expenseDate : LocalDate
+    - description : String
+    + getExpenseId() : int
+    + getAmount() : BigDecimal
+    + getExpenseDate() : LocalDate
+  }
+
+  class Receivable extends BaseEntity {
+    + {static} STATUS_PENDING : String
+    + {static} STATUS_PARTIAL : String
+    + {static} STATUS_RECEIVED : String
+    - personName : String
+    - amount : BigDecimal
+    - receivedAmount : BigDecimal
+    - lentDate : LocalDate
+    - dueDate : LocalDate
+    - status : String
+    - description : String
+    - expenseId : Integer
+    - expenseTitle : String
+    + getRemainingAmount() : BigDecimal
+    + isOverdue() : boolean
+    + {static} computeStatus(total : BigDecimal, received : BigDecimal) : String
+  }
+
+  class ReceivablePayment extends BaseEntity {
+    - receivableId : int
+    - paymentAmount : BigDecimal
+    - paymentDate : LocalDate
+    - note : String
+    - personName : String
+    - receivableDesc : String
+  }
+
+  class ExpenseSummaryData {
+    - totalExpenses : BigDecimal
+    - todayExpenses : BigDecimal
+    - periodExpenses : BigDecimal
+    - averageDailyExpense : BigDecimal
+    - transactionCount : int
+    - periodTransactionCount : int
+    - highestCategory : String
+    - highestCategoryAmount : BigDecimal
+    - categoryTotals : List<CategoryTotal>
+  }
+
+  class ReceivableSummaryData {
+    - totalPendingAmount : BigDecimal
+    - totalReceivedAmount : BigDecimal
+    - totalLentAmount : BigDecimal
+    - pendingCount : int
+    - partialCount : int
+    - receivedCount : int
+    - overdueCount : int
+    - activePeopleCount : int
+  }
+}
+
+package "dao" {
+  interface "CrudDAO<T>" as CrudDAO {
+    + insert(entity : T) : int
+    + findById(id : int) : T
+    + findAll() : List<T>
+    + update(entity : T) : boolean
+    + delete(id : int) : boolean
+  }
+
+  class CategoryDAO {
+    + getAllCategories() : List<Category>
+    + getCategoryById(id : int) : Category
+    + getCategoryByName(name : String) : Category
+    + ensureDefaultCategories() : void
+  }
+
+  class ExpenseDAO implements CrudDAO {
+    + addExpense(e : Expense) : int
+    + getAllExpenses() : List<Expense>
+    + getRecentExpenses(limit : int) : List<Expense>
+    + updateExpense(e : Expense) : boolean
+    + deleteExpense(id : int) : boolean
+    + searchExpenses(keyword : String) : List<Expense>
+    + searchExpenses(id, title, catId, exact, from, to, min, max) : List<Expense>
+    + getDashboardSummary() : ExpenseSummaryData
+    + getExpenseSummary(month : Integer, year : Integer) : ExpenseSummaryData
+    + getAvailableYears() : List<Integer>
+  }
+
+  class ReceivableDAO implements CrudDAO {
+    + addReceivable(r : Receivable) : int
+    + addReceivablesBatch(list : List<Receivable>) : List<Integer>
+    + updateReceivable(r : Receivable) : boolean
+    + deleteReceivable(id : int) : boolean
+    + recordPayment(recId : int, amt : BigDecimal, date : LocalDate, note : String) : int
+    + markFullyReceived(recId : int, date : LocalDate, note : String) : void
+    + deletePayment(paymentId : int) : boolean
+    + getReceivablesForExpense(expenseId : int) : List<Receivable>
+    + getPersonBalances(keyword : String) : List<PersonBalance>
+    + getSummary() : ReceivableSummaryData
+  }
+}
+
+package "database" {
+  class DBConnection {
+    + {static} loadConfiguration() : void
+    + {static} saveConfiguration(...) : void
+    + {static} getConnection() : Connection
+    + {static} testConnection() : String
+    + {static} testConnection(host, port, db, user, pass) : String
+    + {static} getMissingTables() : List<String>
+    + {static} formatSqlError(ex : SQLException) : String
+  }
+
+  class DatabaseConfigDialog
+}
+
+package "utility" {
+  class InvalidInputException {
+    - fieldName : String
+    + getFieldName() : String
+  }
+
+  class Validation {
+    + {static} validateTitle(raw : String) : String
+    + {static} validateAmount(raw : String) : BigDecimal
+    + {static} validateAmount(val : BigDecimal) : BigDecimal
+    + {static} validateDate(raw : String) : LocalDate
+    + {static} validatePersonName(raw : String) : String
+    + {static} validateUniquePersonNames(names : List<String>) : void
+    + {static} calculateEqualSplitShares(total, friends, includeSelf) : List<BigDecimal>
+    + {static} escapeSqlLikePattern(raw : String) : String
+    + {static} validatePaymentAmount(raw : String, remaining : BigDecimal) : BigDecimal
+  }
+
+  class UITheme {
+    + {static} CURRENCY_SYMBOL : String
+    + {static} formatCurrency(amt : BigDecimal) : String
+    + {static} escapeHtml(text : String) : String
+    + {static} styleTable(table : JTable) : void
+  }
+}
+
+package "gui" {
+  class MainFrame {
+    + navigateTo(cardName : String) : void
+    + openUpdateExpense(e : Expense) : void
+    + refreshAllViews() : void
+    + openDatabaseSettings() : void
+  }
+  class Dashboard
+  class AddExpense
+  class ViewExpenses
+  class UpdateExpense
+  class ExpenseSummary
+  class ReceivablesPanel
+  class RecordPaymentDialog
+  class SplitExpenseDialog
+  class CategoryBarChartPanel
+  class DatePickerDialog
+}
+
+MainFrame *-- Dashboard
+MainFrame *-- AddExpense
+MainFrame *-- ViewExpenses
+MainFrame *-- UpdateExpense
+MainFrame *-- ExpenseSummary
+MainFrame *-- ReceivablesPanel
+MainFrame --> CategoryDAO
+MainFrame --> ExpenseDAO
+MainFrame --> ReceivableDAO
+MainFrame ..> DatabaseConfigDialog
+
+Dashboard --> CategoryBarChartPanel
+ExpenseSummary --> CategoryBarChartPanel
+ViewExpenses ..> SplitExpenseDialog
+ReceivablesPanel ..> RecordPaymentDialog
+
+ExpenseDAO ..> DBConnection
+CategoryDAO ..> DBConnection
+ReceivableDAO ..> DBConnection
+Validation ..> InvalidInputException
+ExpenseDAO ..> Expense
+ExpenseDAO ..> ExpenseSummaryData
+ReceivableDAO ..> Receivable
+ReceivableDAO ..> ReceivablePayment
+ReceivableDAO ..> ReceivableSummaryData
+CategoryDAO ..> Category
+@enduml

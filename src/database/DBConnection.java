@@ -8,8 +8,14 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 
 /**
  * Centralized JDBC connection manager for ExpenseMate.
@@ -29,6 +35,9 @@ public final class DBConnection {
 
     private static final Path CONFIG_FILE = Paths.get("config", "db.properties");
     private static final String MYSQL_DRIVER = "com.mysql.cj.jdbc.Driver";
+    private static final String[] REQUIRED_TABLES = {
+            "categories", "expenses", "receivables", "receivable_payments"
+    };
 
     private static String host = DEFAULT_HOST;
     private static String port = DEFAULT_PORT;
@@ -68,12 +77,15 @@ public final class DBConnection {
 
     private static String resolveSetting(Properties props, String propKey, String envKey, String fallback) {
         String value = props.getProperty(propKey);
-        if (value != null && (!value.isEmpty() || propKey.equals("db.password"))) {
-            return value.trim();
+        if (value != null && !value.trim().isEmpty()) {
+            return propKey.equals("db.password") ? value : value.trim();
         }
         String env = System.getenv(envKey);
-        if (env != null && (!env.isEmpty() || propKey.equals("db.password"))) {
-            return env;
+        if (env != null && !env.isEmpty()) {
+            return propKey.equals("db.password") ? env : env.trim();
+        }
+        if (value != null) {
+            return propKey.equals("db.password") ? value : value.trim();
         }
         return fallback;
     }
@@ -126,18 +138,68 @@ public final class DBConnection {
     }
 
     /**
+     * Tests candidate credentials WITHOUT mutating the active runtime configuration.
+     *
+     * @return null if connection succeeds, or a user-friendly error message if it fails
+     */
+    public static String testConnection(String candHost, String candPort, String candDbName,
+                                        String candUser, String candPassword) {
+        try {
+            Class.forName(MYSQL_DRIVER);
+        } catch (ClassNotFoundException ex) {
+            return "MySQL Connector/J JDBC driver not found on classpath. "
+                    + "Please place mysql-connector-j-*.jar inside the lib/ folder "
+                    + "and run with -cp \"out:lib/*\" (macOS/Linux) or -cp \"out;lib/*\" (Windows).";
+        }
+        String h = (candHost == null || candHost.trim().isEmpty()) ? DEFAULT_HOST : candHost.trim();
+        String p = (candPort == null || candPort.trim().isEmpty()) ? DEFAULT_PORT : candPort.trim();
+        String d = (candDbName == null || candDbName.trim().isEmpty()) ? DEFAULT_DB_NAME : candDbName.trim();
+        String u = (candUser == null || candUser.trim().isEmpty()) ? DEFAULT_USER : candUser.trim();
+        String pw = (candPassword == null) ? "" : candPassword;
+        String url = "jdbc:mysql://" + h + ":" + p + "/" + d
+                + ((params != null && !params.isBlank()) ? ("?" + params) : "");
+
+        DriverManager.setLoginTimeout(5);
+        try (Connection conn = DriverManager.getConnection(url, u, pw)) {
+            return conn.isValid(3) ? null : "Connection established, but database validation failed.";
+        } catch (SQLException ex) {
+            return formatSqlError(ex, u, h, p, d);
+        } catch (Exception ex) {
+            return "Unexpected database error: " + ex.getMessage();
+        }
+    }
+
+    /**
+     * Checks which required ExpenseMate tables exist using a static, parameter-free
+     * JDBC Statement (safe because no user input is included in the SQL).
+     *
+     * @return list of missing required table names (empty when schema is complete)
+     */
+    public static List<String> getMissingTables() throws SQLException {
+        Set<String> existing = new HashSet<>();
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SHOW TABLES")) {
+            while (rs.next()) {
+                existing.add(rs.getString(1).toLowerCase());
+            }
+        }
+        List<String> missing = new ArrayList<>();
+        for (String table : REQUIRED_TABLES) {
+            if (!existing.contains(table)) {
+                missing.add(table);
+            }
+        }
+        return missing;
+    }
+
+    /**
      * Tests the current configuration without crashing.
      *
      * @return null if connection succeeds, or a user-friendly error message if it fails
      */
     public static String testConnection() {
-        try (Connection conn = getConnection()) {
-            return conn.isValid(3) ? null : "Connection established, but database validation failed.";
-        } catch (SQLException ex) {
-            return formatSqlError(ex);
-        } catch (Exception ex) {
-            return "Unexpected database error: " + ex.getMessage();
-        }
+        return testConnection(host, port, dbName, user, password);
     }
 
     /**
@@ -179,9 +241,22 @@ public final class DBConnection {
     }
 
     /**
+     * Package-private accessor used solely by DatabaseConfigDialog when the user
+     * chooses to keep the existing configured password while editing host/port/user.
+     */
+    static String getConfiguredPasswordForInternalUse() {
+        return password;
+    }
+
+    /**
      * Converts raw SQLException details into clear, credential-safe messages for users.
      */
     public static String formatSqlError(SQLException ex) {
+        return formatSqlError(ex, user, host, port, dbName);
+    }
+
+    private static String formatSqlError(SQLException ex, String targetUser,
+                                         String targetHost, String targetPort, String targetDb) {
         if (ex == null) {
             return "Unknown database error.";
         }
@@ -192,21 +267,24 @@ public final class DBConnection {
             return rawMsg;
         }
         if (ex.getErrorCode() == 1045 || lower.contains("access denied")) {
-            return "MySQL access denied for user '" + user
+            return "MySQL access denied for user '" + targetUser
                     + "'. Please verify your username and password in DB Settings.";
         }
         if (ex.getErrorCode() == 1049 || lower.contains("unknown database")) {
-            return "Database '" + dbName + "' does not exist. "
+            return "Database '" + targetDb + "' does not exist. "
                     + "Please run database/expense_tracker.sql in MySQL first.";
         }
         if (ex.getErrorCode() == 1146 || lower.contains("doesn't exist")) {
-            return "A required table is missing in '" + dbName + "'. "
-                    + "Please re-run database/expense_tracker.sql to add the latest tables (safe for existing data).";
+            return "A required table is missing in '" + targetDb + "'. "
+                    + "Please run database/expense_tracker.sql or database/migrate_v1_to_v2.sql (safe for existing data).";
+        }
+        if (ex.getErrorCode() == 3819 || lower.contains("check constraint")) {
+            return "Data rejected by database validation rule: please verify amounts, text fields, and dates.";
         }
         if (lower.contains("communications link failure")
                 || lower.contains("connection refused")
                 || "08S01".equals(ex.getSQLState())) {
-            return "Could not reach MySQL server at " + host + ":" + port
+            return "Could not reach MySQL server at " + targetHost + ":" + targetPort
                     + ". Ensure the MySQL service is running and try again.";
         }
         return "Database error (Code " + ex.getErrorCode() + "): " + rawMsg;

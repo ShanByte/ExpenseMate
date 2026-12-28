@@ -1,0 +1,23 @@
+@startuml communication_diagram
+title ExpenseMate - UML Communication / Collaboration Diagram (Add Expense Flow)
+
+actor "User" as U
+participant "AddExpense\n(GUI)" as AE
+participant "Validation\n(Utility)" as V
+participant "ExpenseDAO\n(DAO)" as DAO
+participant "DBConnection\n(Database)" as DBC
+participant "MySQL\n(expense_tracker)" as DB
+participant "MainFrame\n(Shell)" as MF
+
+U -> AE : 1: click "Add Expense"
+AE -> V : 2: validateExpense(title, amount, cat, date, desc)
+V --> AE : 3: return validated Expense
+AE -> DAO : 4: addExpense(expense)
+DAO -> DBC : 5: getConnection()
+DBC --> DAO : 6: return Connection
+DAO -> DB : 7: PreparedStatement INSERT INTO expenses
+DB --> DAO : 8: return generated expense_id
+DAO --> AE : 9: return generatedId
+AE -> MF : 10: refreshAllViews()
+AE --> U : 11: JOptionPane "Expense Saved (#id)"
+@enduml

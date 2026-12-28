@@ -1,0 +1,53 @@
+@startuml object_diagram
+title ExpenseMate - Object Diagram (Runtime Snapshot of a Split Expense & Partial Payment)
+
+object "catFood : Category" as cat {
+  id = 1
+  categoryName = "Food"
+}
+
+object "exp12 : Expense" as exp {
+  id = 12
+  title = "Group Dinner"
+  amount = 1200.00
+  categoryId = 1
+  categoryName = "Food"
+  expenseDate = 2026-12-20
+  description = "Cafe dinner after lab"
+}
+
+object "rec21 : Receivable" as rec1 {
+  id = 21
+  personName = "Amit"
+  amount = 400.00
+  receivedAmount = 250.00
+  lentDate = 2026-12-20
+  dueDate = 2026-12-27
+  status = "Partial"
+  expenseId = 12
+}
+
+object "rec22 : Receivable" as rec2 {
+  id = 22
+  personName = "Priya"
+  amount = 400.00
+  receivedAmount = 0.00
+  lentDate = 2026-12-20
+  dueDate = 2026-12-27
+  status = "Pending"
+  expenseId = 12
+}
+
+object "pay41 : ReceivablePayment" as pay1 {
+  id = 41
+  receivableId = 21
+  paymentAmount = 250.00
+  paymentDate = 2026-12-22
+  note = "UPI partial transfer"
+}
+
+cat -- exp : categorizes
+exp -- rec1 : split share (400.00)
+exp -- rec2 : split share (400.00)
+rec1 -- pay1 : installment paid
+@enduml

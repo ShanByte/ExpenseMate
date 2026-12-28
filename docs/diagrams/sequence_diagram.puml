@@ -1,0 +1,42 @@
+@startuml sequence_diagram
+title ExpenseMate - UML Sequence Diagram (Record Partial Repayment Transaction)
+actor User
+participant "ReceivablesPanel" as Panel
+participant "RecordPaymentDialog" as Dialog
+participant "Validation" as Val
+participant "ReceivableDAO" as DAO
+participant "DBConnection" as DBC
+database "MySQL" as DB
+
+User -> Panel : Select Pending/Partial row &\nclick "Record Payment"
+Panel -> Dialog : new RecordPaymentDialog(owner, dao, r)
+Dialog --> User : Display total, received, remaining
+User -> Dialog : Enter partial amount, date, note\n& click "Save Payment"
+Dialog -> Val : validatePaymentAmount(rawAmt, remaining)
+Val --> Dialog : validated BigDecimal
+Dialog -> Val : validateDate(rawDate)
+Val --> Dialog : LocalDate
+Dialog -> DAO : recordPayment(recId, amt, date, note)
+DAO -> DBC : getConnection()
+DBC --> DAO : Connection
+DAO -> DB : setAutoCommit(false)
+DAO -> DB : SELECT amount FROM receivables\nWHERE receivable_id = ? FOR UPDATE
+DB --> DAO : totalAmount (row locked)
+DAO -> DB : SELECT COALESCE(SUM(payment_amount), 0)\nFROM receivable_payments WHERE receivable_id = ?
+DB --> DAO : alreadyReceived
+alt amt <= (totalAmount - alreadyReceived)
+  DAO -> DB : INSERT INTO receivable_payments ...
+  DB --> DAO : generated payment_id
+  DAO -> DB : UPDATE receivables SET received_amount=?, status=?
+  DB --> DAO : 1 row updated
+  DAO -> DB : commit()
+  DAO --> Dialog : paymentId
+  Dialog --> User : Show "Payment Saved" (Partial / Received)
+  Dialog -> Panel : saved = true
+  Panel -> Panel : mainFrame.refreshAllViews()
+else overpayment or error
+  DAO -> DB : rollback()
+  DAO --> Dialog : throw exception
+  Dialog --> User : Show error dialog
+end
+@enduml

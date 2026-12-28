@@ -1,0 +1,42 @@
+@startuml activity_diagram
+title ExpenseMate - UML Activity Diagram (Split Shared Expense Workflow)
+start
+:Select expense row in ViewExpenses;
+:Click "Split Expense";
+:Open SplitExpenseDialog;
+:Query ReceivableDAO.getReceivablesForExpense();
+
+if (Already split earlier?) then (Yes)
+  :Show amber banner with\nalready-split & unsplit amounts;
+else (No)
+endif
+
+:Choose mode (Equal Split or Custom Table);
+
+if (Equal Split?) then (Yes)
+  :Enter comma-separated friend names\n& toggle "Include myself";
+  :Calculate shares with exact\npaisa remainder distribution;
+else (Custom Per-Person)
+  :Add/edit rows with each\nperson's name & custom share;
+endif
+
+:Click "Create Receivable(s)";
+:Validate names, uniqueness, shares,\ndue date >= expense date, total <= expense;
+
+if (Validation passes?) then (No)
+  :Show warning JOptionPane\n(InvalidInputException / NumberFormatException);
+  stop
+else (Yes)
+  :Begin JDBC transaction (setAutoCommit(false));
+  :Batch insert linked receivables;
+  if (SQL success?) then (Yes)
+    :conn.commit();
+    :Show summary confirmation dialog;
+    :Refresh all views & open To Receive tab;
+  else (SQLException)
+    :conn.rollback();
+    :Show credential-safe error dialog;
+  endif
+endif
+stop
+@enduml

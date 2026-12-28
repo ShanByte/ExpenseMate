@@ -1,0 +1,33 @@
+@startuml state_chart_diagram
+title ExpenseMate - UML State Chart Diagram (Receivable Lifecycle)
+
+[*] --> Pending : Receivable created\n(received_amount = 0.00)
+
+Pending --> Partial : recordPayment(amt)\n[0 < amt < remaining]
+Pending --> Received : recordPayment(remaining)\nor markFullyReceived()
+
+Partial --> Partial : recordPayment(amt)\n[0 < amt < remaining]
+Partial --> Received : recordPayment(remaining)\nor markFullyReceived()
+Partial --> Pending : deletePayment()\n[total paid becomes 0.00]
+
+Received --> Partial : deletePayment()\n[0 < remaining < total]
+Received --> Pending : deletePayment()\n[all payments undone]
+
+Pending --> Deleted : deleteReceivable()
+Partial --> Deleted : deleteReceivable()\n(cascades payments)
+Received --> Deleted : deleteReceivable()\n(cascades payments)
+Deleted --> [*]
+
+note right of Pending
+  Derived visual condition:
+  OVERDUE when status != Received
+  AND due_date < today
+  (highlighted bold red with (!) in UI)
+end note
+
+note right of Partial
+  Derived visual condition:
+  OVERDUE also applies while
+  partially paid past due_date
+end note
+@enduml
